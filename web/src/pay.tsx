@@ -62,7 +62,7 @@ export function Pay() {
         .filter((person) => signed.includes(person.name))
         .map((person) => demo.sign(proposal, person.privateKey));
       const approved = await demo.accounts.approve(proposal, signatures);
-      show({ signers: approved.evidence.updates.at(-1)?.participation ?? null });
+      show({ signers: approved.evidence.updates.at(-1)?.participation ?? approved.signers });
       if (approved.run.failure) return finish(title, approved.run.failure, null);
       show({ detail: "Paying on Stellar" });
       const receipt = await demo.accounts.send(proposal, approved.entry);

@@ -66,8 +66,8 @@ function Moment({ removal, witness, verdict }: { removal: Removal; witness: Witn
       const now = run.value && codec.answer.decode(run.value);
       const same = now?.outcome === answer.outcome && toHex(now.data) === toHex(answer.data);
       setReplayed(same ? "Same answer on this computer." : `Another answer: ${run.failure?.name ?? now?.outcome}`);
-      const participation = evidence.updates.at(-1)?.participation ?? null;
-      show({ busy: false, cover: text ? "shut" : "open", headline: text ?? verdict, detail: "", signers: participation });
+      const lamps = evidence.updates.at(-1)?.participation ?? signers;
+      show({ busy: false, cover: text ? "shut" : "open", headline: text ?? verdict, detail: "", signers: lamps });
     });
   return (
     <li class={answer.outcome === "Returned" ? "paid" : "refused"}>

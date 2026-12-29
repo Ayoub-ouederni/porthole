@@ -182,8 +182,8 @@ function OwnPayment({ found, refresh }: { found: Found; refresh(): Promise<void>
   const pay = () =>
     task.run(async () => {
       show({ scene: "harbour", cover: "open", busy: true, headline: "", detail: "Asking your Safe", signers: null });
-      const { run, entry, evidence } = await accounts.approve(proposal!, signatures);
-      const signers = evidence.updates.at(-1)?.participation ?? null;
+      const { run, entry, evidence, ...approved } = await accounts.approve(proposal!, signatures);
+      const signers = evidence.updates.at(-1)?.participation ?? approved.signers;
       const sent = run.failure ? null : await accounts.send(proposal!, entry);
       const failure = run.failure ?? sent!.failure;
       if (failure) {

@@ -210,11 +210,12 @@ export class SafeAccounts {
 
   /**
    * Tries the call with these signatures. The run says whether the account would accept them; if
-   * so, `entry` is what `Stellar.send` takes.
+   * so, `entry` is what `Stellar.send` takes. `signers` is how many of the 512 validators signed
+   * the block.
    */
-  async approve(proposal: Proposal, signatures: Signature[]): Promise<Approved> {
-    const { evidence, growing } = await this.porthole.gather(this.question(proposal, signatures));
-    return this.approveWith(proposal, signatures, evidence, growing);
+  async approve(proposal: Proposal, signatures: Signature[]): Promise<Approved & { signers: number }> {
+    const { evidence, growing, signers } = await this.porthole.gather(this.question(proposal, signatures));
+    return { ...(await this.approveWith(proposal, signatures, evidence, growing)), signers };
   }
 
   async approveWith(

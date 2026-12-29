@@ -124,6 +124,7 @@ validators and blocks they trust with Ethereum. `npm run deploy` puts up a fresh
 | The same with random damage to the proof | 1,200, never a wrong answer | [every push](.github/workflows/checks.yml) |
 | Blocks of the light client, compared with several Ethereum servers | no field differs | `npm run compare` |
 | Attempts to cheat on the test network | all refused | `npm run attacks` |
+| The contracts compiled again on another computer | the same bytes as the deployed ones | [every push](.github/workflows/checks.yml), then `npm run verify` |
 
 ## What it costs
 

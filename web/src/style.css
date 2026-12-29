@@ -169,7 +169,6 @@ code {
   bottom: 53%;
   color: var(--ink);
   font: 700 min(19cqw, 172cqw / var(--length)) / 1 var(--sign);
-  font-variant-numeric: tabular-nums;
 }
 
 .detail {

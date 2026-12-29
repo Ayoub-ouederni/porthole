@@ -1,14 +1,13 @@
 /** The demo without its looks: what the page and `npm run demo` do, live or from a recording. */
-import { Asset as StellarAsset, Keypair } from "@stellar/stellar-sdk";
+import { Address, Asset as StellarAsset, type Keypair } from "@stellar/stellar-sdk";
 import { decodeResult, encodeCall, parseFunction, parseValue, type AbiFunction, type AbiValue } from "./abi.ts";
 import { equal, fromHex } from "./bytes.ts";
 import type { Deployments } from "./deployments.ts";
-import { Engine } from "./engine.ts";
 import { fromJson, type Json } from "./json.ts";
 import { networks, type Network } from "./networks.ts";
 import { DEFAULT_GAS, Porthole, type Evidence, type Reply } from "./porthole.ts";
 import { demoSafe, questions, type Question } from "./questions.ts";
-import { RecordedStellar, type Snapshot } from "./recorded.ts";
+import { RecordedStellar, type Invoker, type Snapshot } from "./recorded.ts";
 import { SafeAccounts, signWithKey, transfer, type Proposal, type Signature } from "./safe.ts";
 import { LiveEthereum, RecordedEthereum, type EthereumRecording, type EthereumSource } from "./source.ts";
 import type { ServerAnswer } from "./state.ts";
@@ -24,6 +23,15 @@ export interface DemoRecording {
   deployments: Deployments;
   snapshot: Snapshot;
   ethereum: Record<NetworkName, EthereumRecording>;
+  /** A payment that was really sent on that day. */
+  payment?: Payment;
+}
+
+export interface Payment {
+  transaction: string;
+  /** In stroops. */
+  fee: string;
+  instructions: number;
 }
 
 export interface Asked {
@@ -36,6 +44,16 @@ export interface Asked {
   /** The answer of an Ethereum server at the same block, or null if none was reached. */
   server: ServerAnswer | null;
   agrees: boolean;
+}
+
+/** What a lie starts from. */
+export interface Honest {
+  call: Call;
+  evidence: Evidence;
+  /** The answer that this evidence leads to. */
+  truth: Uint8Array;
+  /** The number in it that matters, 32 bytes. */
+  number: Uint8Array;
 }
 
 export interface Tampered {
@@ -58,6 +76,8 @@ export class Demo {
   readonly deployments: Deployments;
   /** When the data was recorded, or null if it is live. */
   readonly recordedAt: Date | null;
+  /** One that was really sent when the demo was recorded. */
+  readonly payment: Payment | null;
   readonly portholes: Record<NetworkName, Porthole>;
   readonly accounts: SafeAccounts;
   constructor(
@@ -69,6 +89,7 @@ export class Demo {
     this.stellar = stellar;
     this.deployments = deployments;
     this.recordedAt = recording && new Date(recording.recordedAt);
+    this.payment = recording?.payment ?? null;
     const { mainnet, sepolia } = deployments.chains;
     this.portholes = {
       mainnet: new Porthole(stellar, sources.mainnet, mainnet),
@@ -88,14 +109,14 @@ export class Demo {
   }
 
   /** Needs no network: Stellar's contract host runs here, on recorded data. */
-  static async recorded(engine: BufferSource, json: Json): Promise<Demo> {
+  static recorded(engine: Invoker, json: Json): Demo {
     const { ethereum, ...rest } = json as unknown as DemoRecording;
     const recording = { ...rest, ethereum: fromJson<DemoRecording["ethereum"]>(ethereum as unknown as Json) };
     const sources = {
       mainnet: new RecordedEthereum(recording.ethereum.mainnet),
       sepolia: new RecordedEthereum(recording.ethereum.sepolia),
     };
-    const stellar = new RecordedStellar(await Engine.load(engine), recording.snapshot);
+    const stellar = new RecordedStellar(engine, recording.snapshot);
     return new Demo(stellar, recording.deployments, sources, recording);
   }
 
@@ -116,22 +137,20 @@ export class Demo {
   }
 
   /** Evidence with everything in it, so that there is something to change. */
-  async wholeEvidence(question: Question): Promise<{ call: Call; evidence: Evidence; truth: Uint8Array }> {
+  async wholeEvidence(question: Question): Promise<Honest> {
     const { call } = questionCall(question);
     const porthole = this.portholes[question.network];
     const { evidence } = await porthole.gather(call, { whole: true });
     const run = await porthole.askWith(call, evidence);
     if (!run.value) throw new Refusal(run);
-    return { call, evidence, truth: porthole.decode(run).data };
+    const truth = porthole.decode(run).data;
+    const start = 32 * (question.display?.index ?? 0);
+    return { call, evidence, truth, number: truth.slice(start, start + 32) };
   }
 
-  async tell(
-    lie: Lie,
-    question: Question,
-    { call, evidence, truth }: Awaited<ReturnType<Demo["wholeEvidence"]>>,
-  ): Promise<Tampered> {
+  async tell(lie: Lie, question: Question, { call, evidence, truth, number }: Honest): Promise<Tampered> {
     const porthole = this.portholes[question.network];
-    const run = await porthole.askWith(call, lie.tell(evidence, truth));
+    const run = await porthole.askWith(call, lie.tell(evidence, number));
     if (run.failure) return { lie, run, outcome: "refused" };
     return { lie, run, outcome: equal(porthole.decode(run).data, truth) ? "harmless" : "fooled" };
   }
@@ -142,6 +161,14 @@ export class Demo {
 
   safeAccount(): Promise<string> {
     return this.accounts.address(this.safe);
+  }
+
+  /** In stroops. */
+  async balance(address: string): Promise<bigint> {
+    const args = [Address.fromString(address).toScVal()];
+    const { value, failure } = await this.stellar.simulate({ contract: this.xlm, method: "balance", args });
+    if (value?.type !== "scvI128") throw new Error(`no balance: ${failure?.detail}`);
+    return (value.i128.hi << 64n) | value.i128.lo;
   }
 
   /** Prepares a payment by the Safe's account. `amount` is in stroops. */

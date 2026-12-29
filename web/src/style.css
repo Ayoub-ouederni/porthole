@@ -1,0 +1,10 @@
+/* Stand-in until the pictures are there. */
+body { margin: 0; font: 16px/1.5 system-ui; background: #b9cdb8; color: #12312b; }
+main { margin-left: 45vw; max-width: 640px; padding: 2rem; }
+.stage { position: fixed; left: 4vw; top: 20vh; width: 34vw; aspect-ratio: 1; }
+.glass, .cover { position: absolute; inset: 8%; border-radius: 50%; display: grid; place-content: center; text-align: center; }
+.glass { background: linear-gradient(#cfe3ee 48%, #33616f 50%); }
+.cover { background: #8d9a94; transform-origin: top; transform: rotateX(100deg); transition: transform .35s ease-in; }
+[data-cover="shut"] .cover { transform: none; }
+.validators { position: absolute; inset: 0; stroke-width: .6; fill: none; }
+.absent { stroke: #12312b55; } .signed { stroke: #ffb74d; } .sweep { stroke: #ffb74d; }

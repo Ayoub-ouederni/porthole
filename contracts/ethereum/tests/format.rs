@@ -407,15 +407,16 @@ fn entries(env: &Env) -> std::vec::Vec<Value> {
 #[test]
 fn the_vectors_are_what_the_sdk_makes() {
     let env = common::quiet();
-    let text = serde_json::to_string_pretty(&json!({ "entries": entries(&env) })).unwrap() + "\n";
+    let made = json!({ "entries": entries(&env) });
     let path = format!("{}/../../vectors/format.json", env!("CARGO_MANIFEST_DIR"));
     if std::env::var_os("PORTHOLE_WRITE_VECTORS").is_some() {
-        std::fs::write(&path, &text).unwrap();
+        let text = serde_json::to_string_pretty(&made).unwrap() + "\n";
+        std::fs::write(&path, text).unwrap();
     }
     let recorded = std::fs::read_to_string(&path)
         .expect("vectors/format.json: write it with PORTHOLE_WRITE_VECTORS=1");
     assert!(
-        recorded == text,
+        serde_json::from_str::<Value>(&recorded).unwrap() == made,
         "vectors/format.json differs from what the SDK makes now"
     );
 }

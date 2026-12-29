@@ -10,7 +10,7 @@ export interface Question {
   function: string;
   args: string[];
   /** How to read the number that matters: its position in the answer, decimals and unit. */
-  display: { index: number; decimals: number; unit: string };
+  display?: { index: number; decimals: number; unit: string };
 }
 
 export const questions: Question[] = [

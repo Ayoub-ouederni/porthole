@@ -5,7 +5,7 @@
  */
 import { hash, Keypair, xdr } from "@stellar/stellar-sdk";
 import { toHex } from "./bytes.ts";
-import type { Engine, EngineLedger, EngineResponse } from "./engine.ts";
+import type { EngineLedger, EngineRequest, EngineResponse } from "./engine.ts";
 import {
   contractEvents,
   failureOf,
@@ -29,14 +29,19 @@ export interface Snapshot {
   entries: [string, number | null][];
 }
 
+/** The engine itself, or something that passes requests on to one in another thread. */
+export interface Invoker {
+  invoke(request: EngineRequest): EngineResponse | Promise<EngineResponse>;
+}
+
 export class RecordedStellar implements Stellar {
   readonly live = false;
   readonly passphrase: string;
-  readonly #engine: Engine;
+  readonly #engine: Invoker;
   readonly #snapshot: Snapshot;
   readonly #entries = new Map<string, [string, number | null]>();
 
-  constructor(engine: Engine, snapshot: Snapshot) {
+  constructor(engine: Invoker, snapshot: Snapshot) {
     this.#engine = engine;
     this.#snapshot = snapshot;
     this.passphrase = snapshot.passphrase;
@@ -56,11 +61,11 @@ export class RecordedStellar implements Stellar {
   }
 
   async simulate(invocation: Invocation, auth?: xdr.SorobanAuthorizationEntry[]): Promise<Run> {
-    return this.#run(invocation, auth).run;
+    return (await this.#run(invocation, auth)).run;
   }
 
   async send(invocation: Invocation, auth?: xdr.SorobanAuthorizationEntry[]): Promise<Receipt> {
-    const { run, response } = this.#run(invocation, auth);
+    const { run, response } = await this.#run(invocation, auth);
     if (!run.failure) {
       for (const { key, entry, liveUntil, readOnly } of response.changes) {
         const before = this.#entries.get(key);
@@ -72,9 +77,12 @@ export class RecordedStellar implements Stellar {
     return { ...run, transaction: null, ledger: this.#snapshot.ledger.sequence, fee: 0n };
   }
 
-  #run(invocation: Invocation, auth?: xdr.SorobanAuthorizationEntry[]): { run: Run; response: EngineResponse } {
+  async #run(
+    invocation: Invocation,
+    auth?: xdr.SorobanAuthorizationEntry[],
+  ): Promise<{ run: Run; response: EngineResponse }> {
     const { passphrase, ledger, entries: _, ...settings } = this.#snapshot;
-    const response = this.#engine.invoke({
+    const response = await this.#engine.invoke({
       ...settings,
       ledger: { ...ledger, networkId: toHex(hash(new TextEncoder().encode(passphrase))).slice(2) },
       entries: [...this.#entries.values()],

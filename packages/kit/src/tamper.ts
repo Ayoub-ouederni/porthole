@@ -1,6 +1,6 @@
 /** Ways to lie to Porthole. The demo tries them all; none may ever change an answer. */
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { equal, toHex } from "./bytes.ts";
+import { equal } from "./bytes.ts";
 import type { Evidence } from "./porthole.ts";
 import type { Update } from "./types.ts";
 
@@ -11,6 +11,7 @@ export interface Lie {
   description: string;
   /** Names of the errors that are a correct refusal. */
   refusals: string[];
+  /** `value` is a stored number that the answer depends on. */
   tell(evidence: Evidence, value: Uint8Array): Evidence;
 }
 
@@ -158,5 +159,39 @@ export const lies: Lie[] = [
   },
 ];
 
-/** Short name of a piece of evidence, for showing what changed. */
-export const fingerprint = (bytes: Uint8Array): string => toHex(keccak_256(bytes)).slice(0, 10);
+/** A byte string that is not what it was. */
+export interface Change {
+  part: string;
+  /** Position of the first byte that differs. */
+  offset: number;
+  before: Uint8Array;
+  after: Uint8Array;
+}
+
+/** What a lie changed, for showing it. */
+export function changes(honest: Evidence, told: Evidence): Change[] {
+  const found: Change[] = [];
+  const compare = (before: unknown, after: unknown, path: (string | number)[]): void => {
+    if (before instanceof Uint8Array && after instanceof Uint8Array) {
+      const offset = before.findIndex((byte, index) => byte !== after[index]);
+      if (offset >= 0) found.push({ part: partName(path), offset, before, after });
+    } else if (before && after && typeof before === "object") {
+      for (const [key, value] of Object.entries(before)) {
+        const name = Array.isArray(before) ? Number(key) + 1 : key;
+        compare(value, (after as Record<string, unknown>)[key], [...path, name]);
+      }
+    }
+  };
+  compare(honest, told, []);
+  return found;
+}
+
+function partName(path: (string | number)[]): string {
+  const [last, parent] = path.toReversed();
+  if (parent === "nodes") return `State proof, piece ${last}`;
+  if (parent === "codes") return "The contract's code";
+  if (parent === "execution") return "Header of the block";
+  if (parent === "finalized") return "Header that is called final";
+  if (parent === "attested") return "Header that was signed";
+  return "List of who signed";
+}

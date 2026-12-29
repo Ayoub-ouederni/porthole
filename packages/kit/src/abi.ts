@@ -193,6 +193,12 @@ export function decodeResult(fn: AbiFunction, data: Uint8Array): AbiValue[] {
   return decodeTuple(fn.outputs, data, 0);
 }
 
+/** The text of `require(condition, "text")`, if a revert came with one. */
+export function revertReason(data: Uint8Array): string | null {
+  if (!toHex(data).startsWith("0x08c379a0")) return null;
+  return decodeResult(parseFunction("Error()(string)"), data.slice(4))[0] as string;
+}
+
 function slice(data: Uint8Array, start: number, length: number): Uint8Array {
   if (start + length > data.length) throw new Error("the answer is shorter than its type");
   return data.slice(start, start + length);

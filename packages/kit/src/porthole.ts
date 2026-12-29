@@ -29,6 +29,8 @@ export interface Reply {
   evidence: Evidence;
   /** How many of the 512 validators signed the block. */
   signers: number;
+  /** Which ones, a bit for each. Null if the light client knew the block already. */
+  participation: Uint8Array | null;
 }
 
 /** What Ethereum nodes allow a call by default is more; this is what a transaction may use. */
@@ -121,7 +123,8 @@ export class Porthole<S extends Stellar = Stellar> {
     const run = await complete(evidence, growing, () =>
       this.stellar.simulate(this.invocation(call, evidence, maxAge)),
     );
-    return { answer: run.value && this.decode(run), run, evidence, signers };
+    const participation = evidence.updates.at(-1)?.participation ?? null;
+    return { answer: run.value && this.decode(run), run, evidence, signers, participation };
   }
 
   /** The answer in a run that did not fail. */

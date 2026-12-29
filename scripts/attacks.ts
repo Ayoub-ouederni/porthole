@@ -98,12 +98,13 @@ async function lieToTheSafe(): Promise<Row[]> {
   const attack = async (attempt: string, expected: string[], call: Invocation, entry: xdr.SorobanAuthorizationEntry) => {
     return { attempt, expected, receipt: await newStellar().sendAnyway(price, call, [entry]) };
   };
-  const signedBy = (signatures: Signature[]) => accounts.sign(proposal, signatures, good.evidence);
+  // With a complete proof for just these signatures, so that only the Safe can object.
+  const signedBy = async (signatures: Signature[]) => (await accounts.approve(proposal, signatures)).entry;
 
   const more = transfer(xlm, account, supplier, 2_500n * XLM);
   const moreProposal = await accounts.propose(safe, account, more);
-  const stolen = await accounts.sign(moreProposal, [ada!, grace!], good.evidence);
-  const stale = await accounts.sign(proposal, [ada!, grace!], { ...good.evidence, updates: [] });
+  const stolen = (await accounts.approve(moreProposal, [ada!, grace!])).entry;
+  const stale = await accounts.sign(proposal, [ada!, grace!], { ...good.evidence, updates: [], block: 0n });
   const rows: Row[] = await Promise.all([
     ...(old ? [attack("Both owners, but Ethereum's state is older than 30 minutes", ["StateTooOld"], payment, stale)] : []),
     attack("One signature of two", ["NotApproved"], payment, await signedBy([ada!])),
@@ -129,7 +130,7 @@ async function lieToTheSafe(): Promise<Row[]> {
   const theirGood = await accounts.approve(theirProposal, theirOwn);
   if (theirGood.run.failure) throw new Error(`the other Safe cannot pay: ${theirGood.run.failure.detail}`);
   const theirPrice = await stellar.cost(theirs, [theirGood.entry]);
-  const entry = await accounts.sign(theirProposal, [ada!, grace!], theirGood.evidence);
+  const { entry } = await accounts.approve(theirProposal, [ada!, grace!]);
   rows.push({
     attempt: "Signatures for one Safe, used on another with the same owners",
     expected: ["NotApproved"],

@@ -16,6 +16,7 @@ import { fromHex, toHex } from "../packages/kit/src/bytes.ts";
 import { toJson } from "../packages/kit/src/json.ts";
 import { mainnet } from "../packages/kit/src/networks.ts";
 import { DEFAULT_GAS, Porthole, stateBlock } from "../packages/kit/src/porthole.ts";
+import { REMOVAL_MAX_AGE, type Removal, type Witness } from "../packages/kit/src/removal.ts";
 import * as codec from "../packages/kit/src/scval.ts";
 import { LiveEthereum } from "../packages/kit/src/source.ts";
 import { serverAnswer } from "../packages/kit/src/state.ts";
@@ -27,14 +28,11 @@ const REMOVED_OWNER = toHex(keccak_256(new TextEncoder().encode("RemovedOwner(ad
 const POLL_MS = 60_000;
 /** Public servers keep the state of the last 128 blocks. */
 const FRESH_BLOCKS = 40;
-/** A real transaction may pass this if the server of the light client is slow. */
-const MAX_AGE = 60n * 60n;
-
 const deployments = await readDeployments();
 const stellar = newStellar();
 const porthole = new Porthole(stellar, new LiveEthereum(mainnet), deployments.chains.mainnet);
 
-interface Removal {
+interface Event {
   safe: string;
   owner: string;
   block: bigint;
@@ -48,7 +46,7 @@ interface Candidate {
   call: Call;
 }
 
-async function removalsSince(block: bigint, head: bigint): Promise<Removal[]> {
+async function removalsSince(block: bigint, head: bigint): Promise<Event[]> {
   const range = { fromBlock: `0x${block.toString(16)}`, toBlock: `0x${head.toString(16)}`, topics: [REMOVED_OWNER] };
   const logs = await rpcCall<{ address: string; topics: string[]; data: string; blockNumber: string; transactionHash: string }[]>(
     mainnet.executionRpcs,
@@ -69,8 +67,12 @@ function checksum(address: string): string {
   return `0x${[...digits].map((digit, index) => (parseInt(hash[index]!, 16) >= 8 ? digit.toUpperCase() : digit)).join("")}`;
 }
 
-/** Old transactions of the Safe whose signatures include the owner's. */
-async function candidates({ safe, owner }: Removal): Promise<Candidate[]> {
+/**
+ * Old transactions of the Safe with a signature of the owner. Often another owner approved by
+ * sending the transaction, which the Safe only accepts from that owner, so the question then
+ * comes from there.
+ */
+async function candidates({ safe, owner, transaction }: Event): Promise<Candidate[]> {
   const url = `https://api.safe.global/tx-service/eth/api/v1/safes/${checksum(safe)}/multisig-transactions/?executed=true&limit=20`;
   const page = await firstAnswer([url], async (url) => {
     const response = await fetch(url, { signal: AbortSignal.timeout(20_000) });
@@ -85,33 +87,30 @@ async function candidates({ safe, owner }: Removal): Promise<Candidate[]> {
     };
   });
   const check = parseFunction("checkSignatures(bytes32,bytes,bytes)");
-  return page.results
-    .filter(({ signatures, confirmations }) =>
-      signatures && confirmations?.some((one) => one.owner.toLowerCase() === owner && /EOA|ETH_SIGN/.test(one.signatureType)),
-    )
-    .map(({ safeTxHash, transactionHash, signatures }) => ({
-      safeTxHash,
-      executed: transactionHash,
-      call: {
-        from: new Uint8Array(20),
-        to: fromHex(safe),
-        data: encodeCall(check, [fromHex(safeTxHash), new Uint8Array(), fromHex(signatures!)]),
-        gas: DEFAULT_GAS,
-      },
-    }));
+  const found: Candidate[] = [];
+  for (const { safeTxHash, transactionHash, signatures, confirmations } of page.results) {
+    if (!signatures) continue;
+    if (!confirmations?.some((one) => one.owner.toLowerCase() === owner && /EOA|ETH_SIGN/.test(one.signatureType))) continue;
+    const sender = confirmations.find((one) => one.signatureType === "APPROVED_HASH");
+    const data = encodeCall(check, [fromHex(safeTxHash), new Uint8Array(), fromHex(signatures)]);
+    const from = sender ? fromHex(sender.owner.toLowerCase()) : new Uint8Array(20);
+    found.push({ safeTxHash, executed: transactionHash, call: { from, to: fromHex(safe), data, gas: DEFAULT_GAS } });
+  }
+  // Last the removal itself, which the owner may have signed too.
+  return found.sort((a, b) => Number(a.executed === transaction) - Number(b.executed === transaction));
 }
 
 /** Asks on Stellar and records the answer there. */
-async function witness(call: Call) {
-  const reply = await porthole.ask(call, MAX_AGE);
+async function witness(call: Call): Promise<Witness> {
+  const reply = await porthole.ask(call, REMOVAL_MAX_AGE);
   if (!reply.answer) throw new Error(`Porthole refused: ${reply.run.failure?.detail}`);
   const snapshot = await takeSnapshot(stellar, [reply.run]);
-  const receipt = await porthole.record(call, reply.evidence, MAX_AGE);
+  const receipt = await porthole.record(call, reply.evidence, REMOVAL_MAX_AGE);
   if (!receipt.value) throw new Error(`the transaction failed: ${receipt.failure?.detail}`);
   return {
     answer: codec.answer.decode(receipt.value),
     signers: reply.signers,
-    transaction: receipt.transaction,
+    transaction: receipt.transaction!,
     evidence: reply.evidence,
     snapshot,
   };
@@ -123,15 +122,15 @@ async function finalBlock(): Promise<bigint> {
   return newest ? stateBlock(newest.execution.header).number : (await porthole.latest()).number;
 }
 
-async function follow(removal: Removal, { safeTxHash, executed, call }: Candidate): Promise<boolean> {
+async function follow(event: Event, { safeTxHash, executed, call }: Candidate): Promise<boolean> {
   const before = await witness(call);
-  if (before.answer.outcome !== "Returned" || before.answer.block >= removal.block) return false;
+  if (before.answer.outcome !== "Returned" || before.answer.block >= event.block) return false;
   console.log(`before: accepted at block ${before.answer.block}, ${deployments.explorer}/tx/${before.transaction}`);
-  while ((await finalBlock()) < removal.block) await pause(POLL_MS);
+  while ((await finalBlock()) < event.block) await pause(POLL_MS);
   const after = await witness(call);
   console.log(`after: ${after.answer.outcome} at block ${after.answer.block}, ${deployments.explorer}/tx/${after.transaction}`);
   if (after.answer.outcome !== "Reverted") return false;
-  const recording = { ...removal, safeTxHash, executed, call, before, after };
+  const recording: Removal = { ...event, safeTxHash, executed, call, addresses: porthole.addresses, before, after };
   await writeFile(new URL("recordings/removal.json", root), JSON.stringify(toJson(recording)));
   return true;
 }
@@ -144,8 +143,13 @@ for (let done = false; !done; ) {
     console.log(`block ${removal.block}: Safe ${removal.safe} removed ${removal.owner}`);
     try {
       const final = await finalBlock();
-      if (final >= removal.block) continue;
-      for (const candidate of await candidates(removal)) {
+      if (final >= removal.block) {
+        console.log("  final already");
+        continue;
+      }
+      const old = await candidates(removal);
+      console.log(`  ${old.length} old signatures`);
+      for (const candidate of old) {
         const [before, now] = await Promise.all([
           serverAnswer(mainnet, candidate.call, final),
           serverAnswer(mainnet, candidate.call, head),

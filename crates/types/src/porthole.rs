@@ -75,10 +75,13 @@ pub trait Porthole {
         proof: Proof,
         max_age: u64,
     ) -> Result<Answer, PortholeError>;
-    /// Brings the light client up to date first, then runs `call` on the newest block.
+    /// Brings the light client up to date first, then does the same as `call`. Say which block the
+    /// proof is about: if somebody else updates the client at the same moment, it is no longer the
+    /// newest one.
     fn update_and_call(
         env: Env,
         updates: Vec<Update>,
+        block: u64,
         call: Call,
         proof: Proof,
         max_age: u64,

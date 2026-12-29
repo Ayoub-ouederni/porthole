@@ -50,6 +50,35 @@ signature shows which fork was active. `signature_fork`, `attested_fork` and `ex
 the layout of each part. How the client keeps an update from naming the wrong one is described in
 `contracts/ethereum/src/forks.rs`.
 
+## Calls
+
+| Call | What it does |
+| --- | --- |
+| `porthole.update_and_call(updates, block, call, proof, max_age)` | Brings the light client up to date and answers, in one transaction. |
+| `porthole.call(block, call, proof, max_age)` | Answers about a block that the light client already has. |
+
+`block` is the number of the block that the proof is about, or 0 for the newest one that the light
+client knows. Naming it matters when others use the same light client: if somebody else's update
+arrives first, a proof for the block before is still good, as long as `max_age` allows it.
+
+`max_age` is in seconds. Ethereum needs 13 to 20 minutes to make a block final, so anything below
+that is refused with `StateTooOld`.
+
+## `Approval`
+
+What a Safe's Stellar account takes in place of a signature.
+
+| Field | Content |
+| --- | --- |
+| `updates`, `block`, `proof` | As above, for the question `isValidSignature` to the Safe. |
+| `signatures` | The owners' signatures in the order of their addresses, as the Safe itself wants them. |
+| `assets` | Code and issuer of tokens that the owners should see by name. The contract checks them. |
+
+The owners sign a `SafeMessage` around this EIP-712 message, which the account writes itself:
+`StellarApproval(string network,string account,string[] actions,bytes32 payload)`. `payload` is the
+hash that Stellar wants signed. It covers the network, the call with all arguments, a number that
+Stellar accepts only once, and the ledger after which it is worthless.
+
 ## Answers
 
 `Answer.outcome` tells a returned value from a `revert` and from a call that Ethereum stopped, for

@@ -1,0 +1,162 @@
+/** Ways to lie to Porthole. The demo tries them all; none may ever change an answer. */
+import { keccak_256 } from "@noble/hashes/sha3.js";
+import { equal, toHex } from "./bytes.ts";
+import type { Evidence } from "./porthole.ts";
+import type { Update } from "./types.ts";
+
+export interface Lie {
+  id: string;
+  title: string;
+  /** What a careful attacker would try next, or why this one is tempting. */
+  description: string;
+  /** Names of the errors that are a correct refusal. */
+  refusals: string[];
+  tell(evidence: Evidence, value: Uint8Array): Evidence;
+}
+
+function changed(bytes: Uint8Array, position: number): Uint8Array {
+  const copy = Uint8Array.from(bytes);
+  copy[position] = copy[position]! ^ 0x01;
+  return copy;
+}
+
+function find(haystack: Uint8Array, needle: Uint8Array): number {
+  for (let start = 0; start + needle.length <= haystack.length; start++) {
+    if (needle.every((byte, index) => haystack[start + index] === byte)) return start;
+  }
+  return -1;
+}
+
+function replaced(bytes: Uint8Array, position: number, value: Uint8Array): Uint8Array {
+  const copy = Uint8Array.from(bytes);
+  copy.set(value, position);
+  return copy;
+}
+
+const stripped = (value: Uint8Array): Uint8Array => value.slice(value.findIndex((byte) => byte !== 0));
+
+/** The proof with the stored value made larger, and the position of the changed node. */
+function withLargerValue({ proof }: Evidence, value: Uint8Array): { nodes: Uint8Array[]; index: number } {
+  const digits = stripped(value);
+  if (digits.length < 3) throw new Error("the value is too short to be found in the proof");
+  const index = proof.nodes.findLastIndex((node) => find(node, digits) >= 0);
+  if (index < 0) throw new Error("the value is not in the proof as it is");
+  const node = proof.nodes[index]!;
+  const nodes = [...proof.nodes];
+  nodes[index] = changed(node, find(node, digits));
+  return { nodes, index };
+}
+
+function withLastUpdate(evidence: Evidence, change: (update: Update) => Update): Evidence {
+  const { updates } = evidence;
+  const last = updates.at(-1);
+  if (!last) throw new Error("the evidence has no update");
+  return { ...evidence, updates: [...updates.slice(0, -1), change(last)] };
+}
+
+/**
+ * Changes the stored value and then computes every hash above it again, up to the block's state
+ * root. The trie proof is flawless; it only belongs to a block that never existed.
+ */
+function forge(evidence: Evidence, value: Uint8Array): Evidence {
+  const { nodes, index } = withLargerValue(evidence, value);
+  let before = keccak_256(evidence.proof.nodes[index]!);
+  let after = keccak_256(nodes[index]!);
+  for (;;) {
+    const parent = nodes.findIndex((node) => find(node, before) >= 0);
+    if (parent < 0) break;
+    const old = nodes[parent]!;
+    const forged = replaced(old, find(old, before), after);
+    nodes[parent] = forged;
+    before = keccak_256(old);
+    after = keccak_256(forged);
+  }
+  return withLastUpdate({ ...evidence, proof: { ...evidence.proof, nodes } }, (update) => {
+    const position = find(update.execution.header, before);
+    if (position < 0) throw new Error("the proof does not end in this block");
+    const header = replaced(update.execution.header, position, after);
+    return { ...update, execution: { ...update.execution, header } };
+  });
+}
+
+export const lies: Lie[] = [
+  {
+    id: "value",
+    title: "Change the stored value",
+    description: "One bit of the number that Ethereum stores.",
+    refusals: ["StorageNotProven"],
+    tell: (evidence, value) => ({
+      ...evidence,
+      proof: { ...evidence.proof, nodes: withLargerValue(evidence, value).nodes },
+    }),
+  },
+  {
+    id: "forge",
+    title: "Change it and redo every hash above",
+    description: "Now the proof fits together again, up to the block header.",
+    refusals: ["BadExecutionProof"],
+    tell: forge,
+  },
+  {
+    id: "code",
+    title: "Change the contract's code",
+    description: "One bit of the program that answers.",
+    refusals: ["CodeNotProven"],
+    tell: ({ updates, block, proof }) => {
+      const longest = proof.codes.reduce((best, code) => (code.length > best.length ? code : best), new Uint8Array());
+      if (longest.length === 0) throw new Error("the proof contains no code");
+      const middle = longest.length >> 1;
+      const codes = proof.codes.map((code) => (equal(code, longest) ? changed(code, middle) : code));
+      return { updates, block, proof: { ...proof, codes } };
+    },
+  },
+  {
+    id: "block",
+    title: "Change the block",
+    description: "One bit of the state root in the header.",
+    refusals: ["BadExecutionProof"],
+    tell: (evidence) =>
+      withLastUpdate(evidence, (update) => ({
+        ...update,
+        // Two prefixes of 3 and 1 bytes, two hashes of 32 and an address of 20 with theirs, and
+        // one more prefix come first.
+        execution: { ...update.execution, header: changed(update.execution.header, 3 + 33 + 33 + 21 + 1) },
+      })),
+  },
+  {
+    id: "final",
+    title: "Call another block final",
+    description: "The validators signed a block that names the final one.",
+    refusals: ["BadFinalityProof"],
+    tell: (evidence) =>
+      withLastUpdate(evidence, (update) => ({
+        ...update,
+        finalized: { ...update.finalized, stateRoot: changed(update.finalized.stateRoot, 0) },
+      })),
+  },
+  {
+    id: "signature",
+    title: "Change what was signed",
+    description: "The signature is real, but for another block.",
+    refusals: ["BadSignature"],
+    tell: (evidence) =>
+      withLastUpdate(evidence, (update) => ({
+        ...update,
+        attested: { ...update.attested, bodyRoot: changed(update.attested.bodyRoot, 0) },
+      })),
+  },
+  {
+    id: "signers",
+    title: "Claim too few signers",
+    description: "Only half of the committee takes part.",
+    refusals: ["NotEnoughSigners"],
+    tell: (evidence) =>
+      withLastUpdate(evidence, (update) => ({
+        ...update,
+        participation: update.participation.map((byte, index) => (index < 32 ? byte : 0)),
+      })),
+  },
+];
+
+/** Short name of a piece of evidence, for showing what changed. */
+export const fingerprint = (bytes: Uint8Array): string => toHex(keccak_256(bytes)).slice(0, 10);

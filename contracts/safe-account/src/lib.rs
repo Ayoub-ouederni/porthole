@@ -36,6 +36,8 @@ const GAS: u64 = 1 << 24;
 pub struct Approval {
     /// News for the light client. Empty if it is up to date.
     pub updates: Vec<Update>,
+    /// The Ethereum block that the proof is about, or 0 for the newest.
+    pub block: u64,
     /// What the Safe's code reads on Ethereum.
     pub proof: Proof,
     /// The owners' signatures, in the form the Safe wants them.
@@ -135,6 +137,7 @@ impl CustomAccountInterface for SafeAccount {
         };
         let answer = PortholeClient::new(&env, &Self::porthole(env.clone())).try_update_and_call(
             &signature.updates,
+            &signature.block,
             &call,
             &signature.proof,
             &MAX_AGE,
@@ -156,9 +159,15 @@ impl CustomAccountInterface for SafeAccount {
             .publish(&env);
             return Err(AccountError::NotApproved);
         }
-        let settings = env.storage().instance();
-        settings.set(&Setting::LastApproval, &env.ledger().timestamp());
-        settings.extend_ttl(env.storage().max_ttl() / 2, env.storage().max_ttl());
+        let now = env.ledger().timestamp();
+        env.storage().instance().set(&Setting::LastApproval, &now);
+        // Only what this account stores. Its code belongs to all accounts, and rent for that would
+        // be a surprise to whoever sends this payment.
+        env.deployer().extend_ttl_for_contract_instance(
+            env.current_contract_address(),
+            env.storage().max_ttl() / 2,
+            env.storage().max_ttl(),
+        );
         Ok(())
     }
 }

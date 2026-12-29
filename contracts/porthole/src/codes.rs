@@ -14,12 +14,11 @@ struct CodePart {
 
 const PART: usize = 60_000;
 
-/// Saved codes are renewed for as long as Stellar allows, whenever less than this is left.
-const LEDGERS_PER_DAY: u32 = 24 * 60 * 60 / 5;
-const RENEW_BELOW: u32 = 60 * LEDGERS_PER_DAY;
-
-/// Saves the length of the code, its jump targets, which are expensive to find, and the code.
-/// Whoever calls this cannot do harm: the key is the hash of the content.
+/// Saves the length of the code, its jump targets, which are expensive to find, and the code, for
+/// as long as Stellar allows. Whoever calls this cannot do harm: the key is the hash of the content.
+///
+/// Reading a code does not renew it. Rent for months would be a surprise to somebody who only asks
+/// a question. Anyone can renew an entry, and Stellar restores one that was archived.
 pub fn store(env: &Env, code: &Bytes) -> BytesN<32> {
     let hash = env.crypto().keccak256(code).to_bytes();
     let code = code.to_alloc_vec();
@@ -31,7 +30,7 @@ pub fn store(env: &Env, code: &Bytes) -> BytesN<32> {
         let key = key(&hash, part);
         let storage = env.storage().persistent();
         storage.set(&key, &Bytes::from_slice(env, bytes));
-        storage.extend_ttl(&key, RENEW_BELOW, env.storage().max_ttl());
+        storage.extend_ttl(&key, env.storage().max_ttl(), env.storage().max_ttl());
     }
     hash
 }
@@ -56,10 +55,7 @@ pub fn load(env: &Env, hash: &[u8; 32]) -> Option<Code> {
 }
 
 fn load_part(env: &Env, hash: &BytesN<32>, part: usize) -> Option<Vec<u8>> {
-    let key = key(hash, part);
-    let storage = env.storage().persistent();
-    let bytes: Bytes = storage.get(&key)?;
-    storage.extend_ttl(&key, RENEW_BELOW, env.storage().max_ttl());
+    let bytes: Bytes = env.storage().persistent().get(&key(hash, part))?;
     Some(bytes.to_alloc_vec())
 }
 
@@ -68,12 +64,6 @@ fn key(hash: &BytesN<32>, part: usize) -> CodePart {
         hash: hash.clone(),
         part: part as u32,
     }
-}
-
-/// Renews the contract itself.
-pub fn keep_alive(env: &Env) {
-    let instance = env.storage().instance();
-    instance.extend_ttl(RENEW_BELOW, env.storage().max_ttl());
 }
 
 #[cfg(test)]

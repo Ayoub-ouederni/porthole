@@ -27,7 +27,6 @@ impl SafeRegistry {
     /// Opens the account of a Safe, unless it is open already, and returns its address.
     pub fn open(env: Env, safe: BytesN<20>) -> Address {
         let instance = env.storage().instance();
-        instance.extend_ttl(env.storage().max_ttl() / 2, env.storage().max_ttl());
         let address = Self::address(env.clone(), safe.clone());
         if address.exists() {
             return address;

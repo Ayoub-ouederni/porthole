@@ -30,6 +30,21 @@ jobs:
       - run: cargo clippy --workspace --exclude engine --all-targets -- -D warnings
       - run: cargo test --workspace --exclude engine --profile checked
 
+  kit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: npm run check
+      - run: npm test
+
   # Ethereum's own tests, all of those for the rules Porthole knows. None may fail or be refused.
   ethereum-tests:
     runs-on: ubuntu-latest

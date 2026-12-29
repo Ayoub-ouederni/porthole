@@ -81,15 +81,22 @@ impl Porthole for PortholeContract {
     fn update_and_call(
         env: Env,
         updates: Vec<Update>,
+        block: u64,
         call: Call,
         proof: Proof,
         max_age: u64,
     ) -> Result<Answer, PortholeError> {
-        let block = match light_client(&env).try_update(&updates) {
-            Ok(Ok(block)) => block,
+        let client = light_client(&env);
+        let newest = match client.try_update(&updates) {
+            Ok(Ok(newest)) => newest,
             // The light client's own errors are more useful than one that says it failed.
             Err(Ok(error)) => panic_with_error!(&env, error),
             _ => panic!("the light client failed"),
+        };
+        let block = if block == 0 || block == newest.number {
+            newest
+        } else {
+            client.block(&block).ok_or(PortholeError::UnknownBlock)?
         };
         answer(&env, block, call, proof, max_age)
     }
@@ -129,7 +136,6 @@ fn answer(
     proof: Proof,
     max_age: u64,
 ) -> Result<Answer, PortholeError> {
-    codes::keep_alive(env);
     let age = env.ledger().timestamp().saturating_sub(block.timestamp);
     if age > max_age {
         return Err(PortholeError::StateTooOld);

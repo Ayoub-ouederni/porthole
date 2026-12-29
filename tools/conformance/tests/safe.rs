@@ -160,6 +160,7 @@ impl Bank<'_> {
             .collect();
         Approval {
             updates: vec![env],
+            block: 0,
             proof: self.proof.clone(),
             signatures: Bytes::from_slice(env, &signatures),
             assets: vec![env],

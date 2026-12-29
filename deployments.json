@@ -1,0 +1,32 @@
+{
+  "network": "testnet",
+  "passphrase": "Test SDF Network ; September 2015",
+  "rpcs": [
+    "https://soroban-testnet.stellar.org",
+    "https://soroban-rpc.testnet.stellar.gateway.fm",
+    "https://rpc.ankr.com/stellar_testnet_soroban"
+  ],
+  "friendbot": "https://friendbot.stellar.org",
+  "explorer": "https://stellar.expert/explorer/testnet",
+  "deployedAt": "2026-12-29T07:04:47.932Z",
+  "precompiles": "CAHA6XXMWB6POH35MX3WL63PWIKCYM5D56PB6P7GEMEDEBVSCV2CIVG3",
+  "chains": {
+    "mainnet": {
+      "ethereum": "CCDSDMYQDSJA42EST4ZIIGS2QP42DIZAPW7HIGACDSGPRMS3GY4PKASH",
+      "porthole": "CAA76MATBAJH2ZPZ77VPVXOMBRWL24TQBLPDUJQLOHPJYPIHEYSJZOIR",
+      "registry": "CCX5E2LSBJRSIOG4GPBSWD3GX5KFI4PSZQCKPIIFXPEBRDQP7WDE5OIF"
+    },
+    "sepolia": {
+      "ethereum": "CDG2MKLI4WTABIE3W3BPOZ52SNLFIPFESG3LTRHEB5O6V7WLZR6CFKYT",
+      "porthole": "CDH3KSZEJUQWFP5ESBKDSQD55DHBTKK5FLBHLIXSDSAHHN7MVT4NGMD7",
+      "registry": "CAG365K2FIINHDCLHENVZFE652D2LBCJT7MM4CEPW5FN2ZLTG34JPNP5"
+    }
+  },
+  "wasm": {
+    "porthole_ethereum": "bc81435bf94f0fc6833aed07be50619b58938f3ce88ceb981ce4d19d70678831",
+    "porthole": "baaaf791bc8bc7b0ea63cd9e0550ba4556a9baec52fdd98e2f8d98129c3edd14",
+    "porthole_precompiles": "a118416f4ffc7136e351e90280debba0f34e621867fd72e97b9eff8cd1026bf7",
+    "porthole_safe_account": "b7079983f48e3107f3e73fa7ab7235d7c5b75b1c6e1cd23d416a8389513241a4",
+    "porthole_safe_registry": "0ca286b988c74ee211c90cb13614dc3f13f583692366363947c228dc8475c234"
+  }
+}

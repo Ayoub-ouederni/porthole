@@ -8,6 +8,17 @@
   "engines": {
     "node": ">=22.18"
   },
+  "scripts": {
+    "build:contracts": "scripts/build-contracts.sh",
+    "check": "tsc -p .",
+    "test": "node --test packages/kit/test/*.test.ts",
+    "deploy": "node scripts/deploy.ts",
+    "keep": "node scripts/keep.ts",
+    "compare": "node scripts/compare.ts",
+    "attacks": "node scripts/attacks.ts",
+    "record:beacon": "node scripts/record-beacon.ts",
+    "record:removal": "node scripts/record-removal.ts"
+  },
   "dependencies": {
     "@noble/curves": "2.5.2",
     "@noble/hashes": "2.5.1",

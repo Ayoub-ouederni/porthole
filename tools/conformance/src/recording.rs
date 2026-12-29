@@ -15,7 +15,7 @@ pub const AGE: u64 = 780;
 pub const MAX_AGE: u64 = 1800;
 pub const GAS: u64 = 1 << 24;
 
-/// Stands for the light client and knows a single block.
+/// Stands for the light client and knows a single block, or that one and a newer one.
 #[contract]
 struct FixedBlock;
 
@@ -24,6 +24,18 @@ impl FixedBlock {
     pub fn __constructor(env: Env, chain_id: u64, block: Block) {
         env.storage().instance().set(&0, &chain_id);
         env.storage().instance().set(&1, &block);
+    }
+
+    /// Somebody brings news: from now on, the newest block is another one.
+    pub fn move_on(env: Env) {
+        let block = Self::latest(env.clone());
+        let newer = Block {
+            number: block.number + 32,
+            state_root: BytesN::from_array(&env, &[7; 32]),
+            ..block.clone()
+        };
+        env.storage().instance().set(&1, &newer);
+        env.storage().instance().set(&2, &block);
     }
 }
 
@@ -38,7 +50,11 @@ impl Ethereum for FixedBlock {
     }
 
     fn block(env: Env, number: u64) -> Option<Block> {
-        Some(Self::latest(env)).filter(|block| block.number == number)
+        let older: Option<Block> = env.storage().instance().get(&2);
+        [Some(Self::latest(env)), older]
+            .into_iter()
+            .flatten()
+            .find(|block| block.number == number)
     }
 
     fn has_committee(_env: Env, _period: u64) -> bool {
@@ -77,6 +93,14 @@ pub struct Wasm {
 pub struct Stellar<'a> {
     pub env: Env,
     pub porthole: PortholeClient<'a>,
+    light_client: FixedBlockClient<'a>,
+}
+
+impl Stellar<'_> {
+    /// From now on the light client knows a newer block, too.
+    pub fn move_on(&self) {
+        self.light_client.move_on();
+    }
 }
 
 impl Wasm {
@@ -148,10 +172,15 @@ impl<'a> Recording<'a> {
             ),
         );
         let precompiles = env.register(&wasm.precompiles[..], ());
+        let light_client = FixedBlockClient::new(&env, &ethereum);
         let arguments: (Address, Address) = (ethereum, precompiles);
         let porthole = env.register(&wasm.porthole[..], arguments);
         let porthole = PortholeClient::new(&env, &porthole);
-        Stellar { env, porthole }
+        Stellar {
+            env,
+            porthole,
+            light_client,
+        }
     }
 
     pub fn call(&self, env: &Env) -> Call {

@@ -27,8 +27,7 @@ Open http://localhost:4104.
    It refuses and names what is wrong.
 3. **Pay with a Safe.** With one signature of two, the Safe's own code refuses. With two, a real
    payment goes out on Stellar's test network. Send the same approval again and it is refused.
-4. **An owner leaves.** Somebody else's Safe on Ethereum, before and after it removed an owner.
-5. **Bring your own Safe.** It has an account on Stellar already, at an address that follows from
+4. **Bring your own Safe.** It has an account on Stellar already, at an address that follows from
    the Safe's.
 
 The page talks to Ethereum and to Stellar's test network. When a server does not answer, press

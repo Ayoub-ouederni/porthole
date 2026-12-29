@@ -4,15 +4,21 @@ import { revertReason } from "../../packages/kit/src/abi.ts";
 import { toHex } from "../../packages/kit/src/bytes.ts";
 import { readRemoval, replay, type Removal, type Witness } from "../../packages/kit/src/removal.ts";
 import * as codec from "../../packages/kit/src/scval.ts";
-import removalUrl from "../../recordings/removal.json?url";
 import { useShared, useTask } from "./context.ts";
 import { engine, fetchJson } from "./demo.ts";
 import { EthereumAddress, Link, short, StellarTransaction, Trouble } from "./parts.tsx";
 
-export function Left() {
+/** Empty until `scripts/record-removal.ts` has seen a removal. Then the page says nothing of it. */
+const [recording] = Object.values(
+  import.meta.glob<string>("../../recordings/removal.json", { query: "?url", import: "default", eager: true }),
+);
+
+export const Left = () => (recording ? <Recorded url={recording} /> : null);
+
+function Recorded({ url }: { url: string }) {
   const [removal, setRemoval] = useState<Removal | null>(null);
   const load = useTask();
-  const read = () => load.run(async () => setRemoval(readRemoval(await fetchJson(removalUrl))));
+  const read = () => load.run(async () => setRemoval(readRemoval(await fetchJson(url))));
   useEffect(() => void read(), []);
   return (
     <section id="left">

@@ -9,7 +9,7 @@ published in 2023. [What is new](#what-came-before-and-what-is-new) is said belo
 
 ![The page: two owners signed, and the Safe's account pays on Stellar](docs/porthole.webp)
 
-## Try it
+## How to run
 
 You need [Node.js](https://nodejs.org) 22.18 or newer. Nothing else: no wallet, no key, no Rust, no
 `npm install`.
@@ -27,7 +27,10 @@ Open http://localhost:4104.
    It refuses and names what is wrong.
 3. **Pay with a Safe.** With one signature of two, the Safe's own code refuses. With two, a real
    payment goes out on Stellar's test network. Send the same approval again and it is refused.
-4. **Bring your own Safe.** It has an account on Stellar already, at an address that follows from
+4. **An owner leaves.** Somebody else's Safe on Ethereum, before and after it removed an owner. The
+   same signature is [accepted](https://stellar.expert/explorer/testnet/tx/7778b320efb01276c82d319e159c27a1887caf16eeea518f7bb21ee069c6a5b6),
+   then [refused](https://stellar.expert/explorer/testnet/tx/287c9f4b0bc2f3917353a6929938991823057a034274d7fb654c7b98fbec2b81).
+5. **Bring your own Safe.** It has an account on Stellar already, at an address that follows from
    the Safe's.
 
 The page talks to Ethereum and to Stellar's test network. When a server does not answer, press

@@ -1,0 +1,19 @@
+[package]
+name = "porthole-precompiles"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Ethereum's built-in cryptographic contracts on top of Stellar's host functions"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+porthole-types = { workspace = true }
+ripemd = { version = "0.1", default-features = false }
+ruint = { version = "1", default-features = false }
+soroban-sdk = { workspace = true, features = ["alloc", "hazmat-crypto"] }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["alloc", "hazmat-crypto", "testutils"] }

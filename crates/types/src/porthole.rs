@@ -1,7 +1,9 @@
 //! What the contract that runs Ethereum code takes and returns.
 
 use crate::{Block, Update};
-use soroban_sdk::{contractclient, contracterror, contractevent, contracttype, Bytes, BytesN, Env, Vec};
+use soroban_sdk::{
+    contractclient, contracterror, contractevent, contracttype, Bytes, BytesN, Env, Vec,
+};
 
 /// A question to an Ethereum contract, the same as in the JSON-RPC method `eth_call`.
 #[contracttype]
@@ -66,16 +68,28 @@ pub struct Missing {
 pub trait Porthole {
     /// Runs `call` on the state of `block`, or of the newest known block if `block` is 0.
     /// Refuses a state older than `max_age` seconds.
-    fn call(env: Env, block: u64, call: Call, proof: Proof, max_age: u64)
-        -> Result<Answer, PortholeError>;
+    fn call(
+        env: Env,
+        block: u64,
+        call: Call,
+        proof: Proof,
+        max_age: u64,
+    ) -> Result<Answer, PortholeError>;
     /// Brings the light client up to date first, then runs `call` on the newest block.
-    fn update_and_call(env: Env, updates: Vec<Update>, call: Call, proof: Proof, max_age: u64)
-        -> Result<Answer, PortholeError>;
+    fn update_and_call(
+        env: Env,
+        updates: Vec<Update>,
+        call: Call,
+        proof: Proof,
+        max_age: u64,
+    ) -> Result<Answer, PortholeError>;
     /// Saves a contract's code under its hash, so later proofs need not contain it.
     fn store_code(env: Env, code: Bytes) -> BytesN<32>;
     fn has_code(env: Env, hash: BytesN<32>) -> bool;
     /// The newest block the light client knows.
     fn latest(env: Env) -> Block;
+    /// Which chain this is about: 1 for Ethereum, 11155111 for Sepolia.
+    fn chain_id(env: Env) -> u64;
 }
 
 #[contracterror]

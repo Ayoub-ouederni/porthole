@@ -115,8 +115,9 @@ pub struct Update {
     pub signature_slot: u64,
     /// Position in `Config::forks` of the fork the signature was made under.
     pub signature_fork: u32,
-    /// The committee of the next period. At least one update per period (27 hours) must have it.
-    pub next_committee: Option<CommitteeProof>,
+    /// The committee of the next period, or nothing. At least one update per period (27 hours)
+    /// must have it. A list because the SDK's test tools cannot convert an optional struct.
+    pub next_committee: Vec<CommitteeProof>,
 }
 
 /// Which version of the Ethereum virtual machine a block runs. Its header tells.

@@ -1,0 +1,55 @@
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+  TESTS: https://github.com/ethereum/execution-specs/releases/download/tests%40v21.0.3/fixtures.tar.gz
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install 1.101.0 --profile minimal --component clippy --component rustfmt && rustup default 1.101.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: checks
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --exclude engine --all-targets -- -D warnings
+      - run: cargo test --workspace --exclude engine --profile checked
+
+  # Ethereum's own tests, all of those for the rules Porthole knows. None may fail or be refused.
+  ethereum-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: rustup toolchain install 1.101.0 --profile minimal && rustup default 1.101.0
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: checks
+      - id: tests
+        uses: actions/cache@v6
+        with:
+          path: fixtures/state_tests
+          key: execution-specs-21.0.3
+      - if: steps.tests.outputs.cache-hit != 'true'
+        run: curl -sSfL "$TESTS" | tar -xz --wildcards 'fixtures/state_tests/for_osaka/*' 'fixtures/state_tests/for_amsterdam/*'
+      - run: cargo build --profile checked -p conformance
+      - run: target/checked/official fixtures/state_tests/for_osaka
+      - run: target/checked/official fixtures/state_tests/for_amsterdam
+      # A different part of the endless supply of programs every time.
+      - run: target/checked/random 120 $(( ${{ github.run_number }} * 1000000000 ))
+      - run: target/checked/recorded wasm vectors/calls.json 1200

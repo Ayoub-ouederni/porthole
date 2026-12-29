@@ -127,7 +127,9 @@ fn split_long(bytes: &[u8], length_of_length: usize) -> Result<(&[u8], &[u8]), M
     if digits.len() > 3 || digits[0] == 0 {
         return Err(Malformed);
     }
-    let length = digits.iter().fold(0, |sum, digit| sum << 8 | *digit as usize);
+    let length = digits
+        .iter()
+        .fold(0, |sum, digit| sum << 8 | *digit as usize);
     if length < 56 {
         return Err(Malformed);
     }

@@ -1,0 +1,19 @@
+[package]
+name = "porthole"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Runs Ethereum contracts on proven Ethereum state, inside a Stellar contract"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+porthole-evm = { path = "../../crates/evm" }
+porthole-proofs = { path = "../../crates/proofs" }
+porthole-types = { workspace = true }
+soroban-sdk = { workspace = true, features = ["alloc"] }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["alloc", "testutils"] }

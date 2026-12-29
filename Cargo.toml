@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/*", "tools/engine"]
+members = ["contracts/*", "crates/*", "tools/*"]
 
 [workspace.package]
 version = "0.1.0"
@@ -25,3 +25,10 @@ codegen-units = 1
 inherits = "release"
 opt-level = 2
 overflow-checks = false
+
+# For running tests natively: fast, but with every check and with panics that can be caught.
+[profile.checked]
+inherits = "release"
+panic = "unwind"
+lto = false
+codegen-units = 16

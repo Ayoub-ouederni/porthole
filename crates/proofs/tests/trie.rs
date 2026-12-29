@@ -115,7 +115,10 @@ fn arbitrary_nodes_never_panic() {
         }
     }
     let mut rng = StdRng::seed_from_u64(3);
-    let (_, nodes) = build(&random_entries(&mut rng, 300), &[B256::ZERO, B256::repeat_byte(0xab)]);
+    let (_, nodes) = build(
+        &random_entries(&mut rng, 300),
+        &[B256::ZERO, B256::repeat_byte(0xab)],
+    );
     let samples: Vec<Vec<u8>> = nodes.0.into_values().collect();
     for round in 0..100_000 {
         let mut bytes = samples[round % samples.len()].clone();

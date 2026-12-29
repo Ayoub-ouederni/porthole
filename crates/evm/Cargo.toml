@@ -1,0 +1,12 @@
+[package]
+name = "porthole-evm"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Ethereum's virtual machine with exact gas, for the Osaka and Amsterdam rules"
+
+[lib]
+doctest = false
+
+[dependencies]
+ruint = { version = "1", default-features = false }

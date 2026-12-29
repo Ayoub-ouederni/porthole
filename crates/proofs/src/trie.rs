@@ -53,11 +53,7 @@ pub fn get<'a, S: NodeSource>(
                 position += 1;
                 children.take()?
             }
-            Node::Path {
-                path,
-                leaf,
-                target,
-            } => {
+            Node::Path { path, leaf, target } => {
                 let skipped = if path[0] & 0x10 == 0 { 2 } else { 1 };
                 let length = path.len() * 2 - skipped;
                 if position + length > KEY_NIBBLES {
@@ -101,7 +97,11 @@ fn load<'a, S: NodeSource>(source: &'a S, hash: &[u8]) -> Result<&'a [u8], TrieE
 
 fn nibble(bytes: &[u8], index: usize) -> usize {
     let byte = bytes[index / 2];
-    (if index % 2 == 0 { byte >> 4 } else { byte & 0x0f }) as usize
+    (if index % 2 == 0 {
+        byte >> 4
+    } else {
+        byte & 0x0f
+    }) as usize
 }
 
 enum Node<'a> {

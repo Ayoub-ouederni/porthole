@@ -3,6 +3,8 @@
 
 mod ethereum;
 mod porthole;
+mod precompiles;
 
 pub use ethereum::*;
 pub use porthole::*;
+pub use precompiles::*;

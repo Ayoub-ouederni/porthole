@@ -88,7 +88,8 @@ export class Porthole<S extends Stellar = Stellar> {
       latest = await this.latest();
       updates = await this.#news(latest, whole);
     }
-    const newest = updates.at(-1);
+    // An update may bring nothing but a committee, with a block that is older than the latest.
+    const newest = updates.findLast(({ finalized }) => finalized.slot >= latest.beaconSlot);
     const block = newest ? stateBlock(newest.execution.header) : latest;
     const growing = await this.source.proof(call, block, async (hashes) => (whole ? [] : this.storedCodes(hashes)));
     const signers = newest ? countBits(newest.participation) : latest.signers;

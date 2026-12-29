@@ -29,18 +29,20 @@ export interface ClientState {
 const SCHEDULE_LIFETIME_MS = 60 * 60 * 1000;
 const schedules = new Map<string, { network: Promise<Network>; until: number }>();
 
-/** `network` with the fork dates that its nodes know now, or those the kit assumes. */
+/** `network` with the fork dates that its nodes know now. Fails if none answers. */
+export async function withCurrentForks(network: Network): Promise<Network> {
+  const { data } = await beaconGet<{ data: { current_version: string; epoch: string }[] }>(
+    network.beaconApis,
+    "/eth/v1/config/fork_schedule",
+  );
+  return withSchedule(network, data.map((fork) => ({ version: fromHex(fork.current_version), epoch: BigInt(fork.epoch) })));
+}
+
+/** The same, asked once an hour, or with the dates the kit assumes if no node answers. */
 export function scheduled(network: Network): Promise<Network> {
   const known = schedules.get(network.name);
   if (known && known.until > Date.now()) return known.network;
-  const answer = beaconGet<{ data: { current_version: string; epoch: string }[] }>(
-    network.beaconApis,
-    "/eth/v1/config/fork_schedule",
-  ).then(
-    ({ data }) =>
-      withSchedule(network, data.map((fork) => ({ version: fromHex(fork.current_version), epoch: BigInt(fork.epoch) }))),
-    () => network,
-  );
+  const answer = withCurrentForks(network).catch(() => network);
   schedules.set(network.name, { network: answer, until: Date.now() + SCHEDULE_LIFETIME_MS });
   return answer;
 }
@@ -51,7 +53,8 @@ export function scheduled(network: Network): Promise<Network> {
  * then the newest finality update. Empty if the client is up to date.
  *
  * If nothing was final during a period, its update shows a committee that is not final either.
- * The contract takes it once nothing was final for as long as a period lasts.
+ * The contract takes it if the newest header it relies on is more than a period old, which is so
+ * for every period that is over.
  */
 export async function updatesSince(assumed: Network, state: ClientState): Promise<Update[]> {
   const network = await scheduled(assumed);

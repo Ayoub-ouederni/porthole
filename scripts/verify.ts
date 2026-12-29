@@ -15,7 +15,7 @@ import { readFile } from "node:fs/promises";
 import { Address, hash, xdr } from "@stellar/stellar-sdk";
 import { rpcCall } from "../packages/kit/src/beacon/http.ts";
 import { fromHex, toHex } from "../packages/kit/src/bytes.ts";
-import { CommitteeKeys, periodUpdates, scheduled } from "../packages/kit/src/beacon/index.ts";
+import { CommitteeKeys, periodUpdates, withCurrentForks } from "../packages/kit/src/beacon/index.ts";
 import { contractConfig, networks, type Network } from "../packages/kit/src/networks.ts";
 import { demoSafe } from "../packages/kit/src/questions.ts";
 import * as codec from "../packages/kit/src/scval.ts";
@@ -129,7 +129,7 @@ for (const name of ["mainnet", "sepolia"] as const) {
   const accounts = codec.bytesN(32).decode(await settingOf(registry, "Account"));
   check(`${name}: registry opens these accounts`, toHex(accounts).slice(2), wasm.porthole_safe_account!);
 
-  const network = await scheduled(networks[name]);
+  const network = await withCurrentForks(networks[name]);
   const expected = settings(contractConfig(network));
   settings(codec.config.decode(await read(ethereum, "config"))).forEach(([setting, found], index) =>
     check(`${name}: ${setting}`, found, expected[index]![1]),

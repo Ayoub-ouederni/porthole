@@ -6,10 +6,15 @@
 //! administers or upgrades it: the deployer vouches for the configuration and the checkpoint.
 //!
 //! **If Ethereum stops finalizing**, no newer block can be proven, but committees go on changing
-//! every period. After a whole period without finality the client therefore learns the next
-//! committee from a header that is signed but not final, as the protocol's
-//! `process_light_client_store_force_update` does, and carries on when finality returns. It never
-//! calls such a header final: `latest` and `block` only return blocks that Ethereum finalized.
+//! every period. Once the newest header the client relies on is more than a period old, it
+//! therefore learns the next committee from a header that is signed but not final, as the
+//! protocol's `process_light_client_store_force_update` does, and carries on when finality
+//! returns. It never calls such a header final: `latest` and `block` only return blocks that
+//! Ethereum finalized.
+//!
+//! The protocol takes any number of signatures for this. Here it is two thirds, as always: a client
+//! that stops is better than one that a few members can lead astray. So a whole period in which no
+//! header has that many signatures stops the client for good.
 #![no_std]
 
 mod bls;
@@ -28,8 +33,8 @@ const SECONDS_PER_SLOT: u64 = 12;
 const SLOTS_PER_EPOCH: u64 = 32;
 const EPOCHS_PER_PERIOD: u64 = 256;
 const SLOTS_PER_PERIOD: u64 = SLOTS_PER_EPOCH * EPOCHS_PER_PERIOD;
-/// Slots without finality after which a header that is not final may show the next committee: the
-/// protocol's `UPDATE_TIMEOUT`.
+/// How many slots old the newest header the client relies on must be before one that is not final
+/// may show the next committee: the protocol's `UPDATE_TIMEOUT`.
 const UPDATE_TIMEOUT: u64 = SLOTS_PER_PERIOD;
 /// Stellar closes a ledger about every five seconds.
 const LEDGER_SECONDS: u64 = 5;

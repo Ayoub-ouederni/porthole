@@ -191,8 +191,8 @@ pub enum EthereumError {
     BadCommitteeProof = 10,
     /// The execution header is not the one in the beacon block.
     BadExecutionProof = 11,
-    /// The next committee may only come from a period in which a block was finalized, unless
-    /// nothing was finalized for a whole period.
+    /// No block of the update's period is final, so the committee it shows might still change. The
+    /// client takes it only if the newest header it relies on is more than a period old.
     CommitteeNotFinal = 12,
     /// The execution header has a shape this client does not know, so its rules are unknown.
     UnknownRules = 13,

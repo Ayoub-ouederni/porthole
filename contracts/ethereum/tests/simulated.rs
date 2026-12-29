@@ -510,6 +510,101 @@ fn an_outage_nobody_followed_is_caught_up_in_one_call() {
 }
 
 #[test]
+fn an_outage_may_begin_before_the_next_committee_is_known() {
+    let env = unlimited();
+    let chain = Chain::new(u64::MAX);
+    let client = deploy_at(&env, &chain, start_slot());
+    let before = client.latest();
+    let last = START * SLOTS_PER_PERIOD - 320;
+    for (attested, relies_on, known) in [
+        (
+            START * SLOTS_PER_PERIOD + 5000,
+            start_slot(),
+            [START, START + 1],
+        ),
+        (
+            (START + 1) * SLOTS_PER_PERIOD + 7,
+            START * SLOTS_PER_PERIOD + 5000,
+            [START + 1, START + 2],
+        ),
+    ] {
+        let spec = Spec::new(attested, last, attested + 1).with_next();
+        let timeout = relies_on + SLOTS_PER_PERIOD;
+        assert_eq!(
+            submit_at(&env, &client, &chain, spec, timeout),
+            Err(EthereumError::CommitteeNotFinal)
+        );
+        assert_eq!(
+            submit_at(&env, &client, &chain, spec, timeout + 1),
+            Ok(before.clone())
+        );
+        assert_eq!(committees(&client), known);
+    }
+}
+
+#[test]
+fn a_period_that_two_thirds_did_not_sign_is_never_crossed() {
+    let env = unlimited();
+    let chain = Chain::new(u64::MAX);
+    let (client, last) = before_an_outage(&env, &chain);
+    let attested = (START + 1) * SLOTS_PER_PERIOD + 6000;
+    let best = Spec::new(attested, last, attested + 1)
+        .with_next()
+        .signers(341);
+    let now = (START + 2) * SLOTS_PER_PERIOD + 3000;
+    assert_eq!(
+        submit_at(&env, &client, &chain, best, now),
+        Err(EthereumError::NotEnoughSigners)
+    );
+    // Finality returns and everybody signs, but nobody can say who they are.
+    assert_eq!(
+        submit(&env, &client, &chain, Spec::new(now, now - 64, now + 1)),
+        Err(EthereumError::UnknownCommittee)
+    );
+    assert_eq!(committees(&client), [START, START + 1]);
+}
+
+/// The client counts from the newest header it knows. It cannot tell an outage from a day on which
+/// nobody brought it news.
+#[test]
+fn a_client_without_news_takes_a_committee_that_is_not_final() {
+    let env = unlimited();
+    let chain = Chain::new(u64::MAX);
+    let (client, _) = before_an_outage(&env, &chain);
+    let attested = (START + 1) * SLOTS_PER_PERIOD + 10;
+    let finalized = attested - 64;
+    let spec = Spec::new(attested, finalized, attested + 1).with_next();
+    assert_eq!(
+        submit(&env, &client, &chain, spec),
+        Err(EthereumError::CommitteeNotFinal)
+    );
+    let later = finalized + SLOTS_PER_PERIOD + 1;
+    let block = submit_at(&env, &client, &chain, spec, later).unwrap();
+    assert_eq!(block.beacon_slot, finalized);
+    assert_eq!(committees(&client), [START + 1, START + 2]);
+}
+
+#[test]
+fn followed_committees_do_not_delay_the_expiry() {
+    let env = unlimited();
+    let chain = Chain::new(u64::MAX);
+    let (client, last) = before_an_outage(&env, &chain);
+    // The start of period 13 is more than 14 days after the last final block.
+    for period in START + 1..START + 12 {
+        let attested = period * SLOTS_PER_PERIOD + 6000;
+        let spec = Spec::new(attested, last, attested + 1).with_next();
+        let now = (period + 1) * SLOTS_PER_PERIOD + 10;
+        submit_at(&env, &client, &chain, spec, now).unwrap();
+        assert_eq!(committees(&client), [period, period + 1]);
+    }
+    set_time(&env, Chain::time_of(last) + chain.config(&env).max_age + 1);
+    assert_eq!(
+        refusal(client.try_update(&updates(&env, &[]))),
+        EthereumError::ClientExpired
+    );
+}
+
+#[test]
 fn an_outage_excuses_nothing_else() {
     let env = unlimited();
     let chain = Chain::new(u64::MAX);

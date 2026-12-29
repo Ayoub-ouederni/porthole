@@ -51,8 +51,9 @@ the layout of each part. How the client keeps an update from naming the wrong on
 `contracts/ethereum/src/forks.rs`.
 
 **Without finality.** The next committee normally comes with a block that is final in the same period
-of 27 hours. If nothing was final for a whole period, the light client takes it from a header that is
-signed but not final, as Ethereum's light client protocol does. It uses that header for nothing else.
+of 27 hours. If the newest header that the light client relies on is more than a period old, it also
+takes the committee from a header that two thirds of the known committee signed but that is not final,
+as Ethereum's light client protocol does. It never reports the block of such a header as final.
 
 ## Calls
 

@@ -137,8 +137,8 @@ export async function toCheckpoint(network: Network, bootstrap: ApiBootstrap): P
 
 /**
  * `api` as an `Update` signed by `signers`. `withCommittee` keeps the next committee, which the
- * contract only takes from an update whose attested and finalized headers share a period, or
- * after a period without finality.
+ * contract only takes from an update whose attested and finalized headers share a period, unless
+ * it has had no news for longer than a period.
  */
 export async function toUpdate(network: Network, api: ApiUpdate, signers: CommitteeKeys, withCommittee: boolean): Promise<Update> {
   const attested = beaconHeader(api.attested_header.beacon);

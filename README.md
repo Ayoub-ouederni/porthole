@@ -3,8 +3,8 @@
 **Your Safe on Ethereum controls an account on Stellar. A Stellar contract runs the Safe's own code
 on Ethereum state that it has proved. No bridge, no oracle, no zero-knowledge proof.**
 
-It builds on [sahit](https://github.com/rbeyzas/sahit), which verified Ethereum on Stellar first, and
-on an idea that [alexeuler](https://ethresear.ch/t/onchain-computation-proofs-for-evm/17804)
+It builds on [sahit](https://github.com/rbeyzas/sahit), which verified Ethereum on Stellar before us,
+and on an idea that [alexeuler](https://ethresear.ch/t/onchain-computation-proofs-for-evm/17804)
 published in 2023. [What is new](#what-came-before-and-what-is-new) is said below.
 
 ![The page: two owners signed, and the Safe's account pays on Stellar](docs/porthole.webp)
@@ -95,24 +95,24 @@ and a sentence such as "Send 25 XLM to G…" that the account writes itself.
 
 | | Ethereum | Sepolia |
 | --- | --- | --- |
-| Porthole | [`CDOVRNFR…`](https://stellar.expert/explorer/testnet/contract/CDOVRNFRXHPY4BBVMRNBV4MG7K3R5B4BPVDJXX7VIATRDCQLTKVW6FMJ) | [`CAT5WZSQ…`](https://stellar.expert/explorer/testnet/contract/CAT5WZSQNVZPDOOM4UECJGSLCAPLFJIIAZ6LCQITWPW5NYPRBYKYQSOP) |
-| Light client | [`CA2BGLBP…`](https://stellar.expert/explorer/testnet/contract/CA2BGLBPXNTIQT3K7ITRKGZXZ4OMBRD4XLOUL6AM23LMH2HQGLYYYLBZ) | [`CBBI5FRP…`](https://stellar.expert/explorer/testnet/contract/CBBI5FRP2AMGDEZYUC7S7N4CXJ6PDIQASUGTCM57XSRMH5ZBTMOOE2RA) |
-| Accounts of Safes | [`CDGQCHWH…`](https://stellar.expert/explorer/testnet/contract/CDGQCHWH4Z72H2TGNDH33SKDWN7IE4TE4L3JETZNZ2LGCERXN5QBIGYS) | [`CBPTGMKW…`](https://stellar.expert/explorer/testnet/contract/CBPTGMKW7IX4HZF3QPLOXNCFUGG44ZG3G7MJA63CT2DUCJP6RBDE6V6V) |
+| Porthole | [`CBAWKDUO…`](https://stellar.expert/explorer/testnet/contract/CBAWKDUOVNI7LNY2IVSRUNIDIK6QXLGYIO74DBDHER7YHN6BXIEUGOGM) | [`CBW3WVR7…`](https://stellar.expert/explorer/testnet/contract/CBW3WVR746S6Q7MSQIVT7XMT2XJLWLOCBLQOQIQ2NNCBMLKB7A62X3ZU) |
+| Light client | [`CACQOOPJ…`](https://stellar.expert/explorer/testnet/contract/CACQOOPJSDNJ7EZPP72PVMEQGUDJA4DLSJYQLTL32JNKIG4LBSANP35Z) | [`CDP25VE5…`](https://stellar.expert/explorer/testnet/contract/CDP25VE5Q7FAIOQ6U7FBLTBYS43HC2BHJIXHFLZYCH3WCS2IBNEC4TCT) |
+| Accounts of Safes | [`CBX7DQFA…`](https://stellar.expert/explorer/testnet/contract/CBX7DQFA2SL26YAKLIMFIWNWKVUA3FIUOABPP5U6HVT33TO3X6WVUFJ3) | [`CBTYGXNV…`](https://stellar.expert/explorer/testnet/contract/CBTYGXNVPBOQ3U6ECKE2ZGG77FUNNHX6WZYBCIXKSQZ6VKWQLFOFEGXW) |
 
 The demo's Safe is
 [`0x12afBBF4…`](https://sepolia.etherscan.io/address/0x12afBBF475ed8Bd12E3b922F418946C2f6780F09) on
-Sepolia and [`CCV76XXQ…`](https://stellar.expert/explorer/testnet/contract/CCV76XXQQW4TGBDIJOSTYMDBTO36252B7ZAXSVC5LZTU3XZTYYTV5UYM)
+Sepolia and [`CA5WCM5F…`](https://stellar.expert/explorer/testnet/contract/CA5WCM5F2JCPRA6QK2MUHA3UC2DZLASQYZO4DEQFGPMNWVJCT26XK4XV)
 on Stellar. No contract has an owner or can be upgraded.
 
 | Transaction | |
 | --- | --- |
-| The Safe pays 25 XLM | [`774601f1…`](https://stellar.expert/explorer/testnet/tx/774601f13040372cdf4bfa7a410e8b3d42a4862340fbd6b52e296823b1407b13) |
-| Uniswap's Quoter, which swaps and takes it back, says what one ether costs | [`b415326d…`](https://stellar.expert/explorer/testnet/tx/b415326d6f45fa8ca9a18c74348faa6ffcd9197a2282e1776e0835627a0054a9) |
-| The example contract asks for the size of BUIDL | [`6f7e3649…`](https://stellar.expert/explorer/testnet/tx/6f7e3649755a987f961f9105c5a12db9c917f3da163de75ff80554060556524b) |
+| The Safe pays 25 XLM | [`97994c41…`](https://stellar.expert/explorer/testnet/tx/97994c418df51bd1f38045f5fcf00d9b96301d5a59ec67f6b6a73b69759e9183) |
+| Uniswap's Quoter, which swaps and takes it back, says what one ether costs | [`d500a5d3…`](https://stellar.expert/explorer/testnet/tx/d500a5d3b05042147a677221968bb07ff29909df6b3e276ff957521834904a2c) |
+| The example contract asks for the size of BUIDL | [`df55c9f1…`](https://stellar.expert/explorer/testnet/tx/df55c9f11ce1d27469a5d4a9746914c1a4cf5d723c205c4ff49521f9873bd21c) |
 | Attempts to cheat, each refused with a name | [`docs/ATTACKS.md`](docs/ATTACKS.md) |
 
-`npm run verify` compares these contracts with the ones in this repository, and the settings,
-validators and blocks they trust with Ethereum. `npm run deploy` puts up a fresh set.
+`npm run verify` compares these contracts and their settings with this repository, and the validators
+and blocks they trust with Ethereum. `npm run deploy` puts up a fresh set.
 
 ## What we checked
 
@@ -148,9 +148,11 @@ days, once for everybody. Payments only renew the account's own few bytes.
   thirds must sign. They are not punished for signing a lie, as validators otherwise are.
 - **It is late.** Ethereum needs 13 to 20 minutes to make a block final. The account refuses a state
   older than 30 minutes, so an owner who was removed can still sign for that long.
-- **If Ethereum stops making blocks final, the Safe's account is frozen** until it goes on. The light
-  client follows the change of validators through such a time, but after 14 days without a final
-  block it stops for good, because its committee is too old to trust.
+- **If Ethereum stops making blocks final, the Safe's account is frozen** until it goes on. If that
+  takes more than a day, the light client can only follow the change of validators while two thirds of
+  the committee still sign. In a bad outage they may not, and then it stops for good. So it does after
+  14 days without a final block, when its committee is too old to trust. We tested this on a chain made
+  up for the purpose, not in a real outage.
 - **The way out must be chosen before.** While all is well, the Safe can move its account to another
   Porthole. It can also name an address that may do so once the account has approved nothing for a
   time that the Safe chooses, 30 days or more. That address then controls the account, even if the

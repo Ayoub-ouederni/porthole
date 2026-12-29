@@ -269,7 +269,7 @@ fn days_without_updates_and_a_fork_are_caught_up_in_one_call() {
         (latest.beacon_slot, latest.rules),
         (now - 64, Rules::Amsterdam)
     );
-    assert!(client.has_committee(&(START + 5)) && !client.has_committee(&(START + 4)));
+    assert_eq!(committees(&client), [START + 5]);
 }
 
 #[test]
@@ -391,6 +391,153 @@ fn the_next_committee_needs_finality_in_its_period() {
         Spec::new(attested, attested - 64, attested + 1),
     )
     .unwrap();
+}
+
+/// Ethereum's last final block before an outage, and a client that knows it.
+fn before_an_outage<'a>(env: &'a Env, chain: &Chain) -> (LightClientClient<'a>, u64) {
+    let client = deploy_at(env, chain, start_slot());
+    let attested = START * SLOTS_PER_PERIOD + 4000;
+    let last = attested - 64;
+    submit(
+        env,
+        &client,
+        chain,
+        Spec::new(attested, last, attested + 1).with_next(),
+    )
+    .unwrap();
+    assert_eq!(committees(&client), [START, START + 1]);
+    (client, last)
+}
+
+/// `spec` submitted when Ethereum is at `now`.
+fn submit_at(
+    env: &Env,
+    client: &LightClientClient,
+    chain: &Chain,
+    spec: Spec,
+    now: u64,
+) -> Result<porthole_types::Block, EthereumError> {
+    set_time(env, Chain::time_of(now));
+    match client.try_update(&updates(env, &[chain.update(env, spec)])) {
+        Ok(Ok(block)) => Ok(block),
+        other => Err(refusal(other)),
+    }
+}
+
+#[test]
+fn days_without_finality_are_survived() {
+    let env = unlimited();
+    // A fork in the middle of it, as if things were not bad enough.
+    let chain = Chain::new((START + 2) * EPOCHS_PER_PERIOD + 77);
+    let (client, last) = before_an_outage(&env, &chain);
+    let before = client.latest();
+    let period = |index: u64| (START + index) * SLOTS_PER_PERIOD;
+
+    // The committee after the next, from a header that is signed but not final: only once nothing
+    // was final for a whole period.
+    let first = period(1) + 100;
+    let spec = Spec::new(first, last, first + 1).with_next();
+    let timeout = last + SLOTS_PER_PERIOD;
+    assert_eq!(
+        submit_at(&env, &client, &chain, spec, timeout),
+        Err(EthereumError::CommitteeNotFinal)
+    );
+    assert_eq!(
+        submit_at(&env, &client, &chain, spec, timeout + 1),
+        Ok(before.clone())
+    );
+    assert_eq!(committees(&client), [START + 1, START + 2]);
+    assert_eq!(client.latest(), before);
+    // Somebody else sends the same.
+    assert_eq!(
+        submit_at(&env, &client, &chain, spec, timeout + 2),
+        Ok(before.clone())
+    );
+
+    // The period after that: the wait starts again from the header the client moved to.
+    let second = period(2) + 50;
+    let spec = Spec::new(second, last, second + 1).with_next();
+    let timeout = first + SLOTS_PER_PERIOD;
+    assert_eq!(
+        submit_at(&env, &client, &chain, spec, timeout),
+        Err(EthereumError::CommitteeNotFinal)
+    );
+    assert_eq!(
+        submit_at(&env, &client, &chain, spec, timeout + 1),
+        Ok(before.clone())
+    );
+    assert_eq!(committees(&client), [START + 2, START + 3]);
+    assert_eq!(client.latest(), before);
+
+    // Finality returns, first for a block older than the headers above, then for a new one.
+    let attested = period(3) + 40;
+    let spec = Spec::new(attested, last + 32, attested + 1);
+    let block = submit(&env, &client, &chain, spec).unwrap();
+    assert_eq!((block.beacon_slot, block.rules), (last + 32, Rules::Osaka));
+    assert_eq!(client.block(&block.number), Some(block));
+    assert_eq!(committees(&client), [START + 2, START + 3]);
+    let attested = period(3) + 500;
+    let spec = Spec::new(attested, attested - 64, attested + 1).with_next();
+    let block = submit(&env, &client, &chain, spec).unwrap();
+    assert_eq!(
+        (block.beacon_slot, block.rules),
+        (attested - 64, Rules::Amsterdam)
+    );
+    assert_eq!(committees(&client), [START + 3, START + 4]);
+}
+
+#[test]
+fn an_outage_nobody_followed_is_caught_up_in_one_call() {
+    let env = unlimited();
+    let chain = Chain::new(u64::MAX);
+    let (client, last) = before_an_outage(&env, &chain);
+    // The outage began 1000 slots later. These are the updates a beacon node keeps: the best of
+    // each period, then the newest.
+    let last = last + 1000;
+    let middle = |index: u64| (START + index) * SLOTS_PER_PERIOD + 6000;
+    let now = (START + 4) * SLOTS_PER_PERIOD + 300;
+    let list = [
+        Spec::new(middle(1), last, middle(1) + 1).with_next(),
+        Spec::new(middle(2), last, middle(2) + 1).with_next(),
+        Spec::new(middle(3), last, middle(3) + 1).with_next(),
+        Spec::new(now, now - 64, now + 1),
+    ]
+    .map(|spec| chain.update(&env, spec));
+    set_time(&env, Chain::time_of(now + 1) + 6);
+    let latest = client.update(&updates(&env, &list));
+    assert_eq!(latest.beacon_slot, now - 64);
+    assert_eq!(committees(&client), [START + 4]);
+}
+
+#[test]
+fn an_outage_excuses_nothing_else() {
+    let env = unlimited();
+    let chain = Chain::new(u64::MAX);
+    let (client, last) = before_an_outage(&env, &chain);
+    let attested = (START + 1) * SLOTS_PER_PERIOD + 6000;
+    let spec = Spec::new(attested, last, attested + 1).with_next();
+    let refused = |update: Update| refusal(client.try_update(&updates(&env, &[update])));
+    set_time(&env, Chain::time_of(attested + 1) + 6);
+
+    assert_eq!(
+        refused(chain.update(&env, spec.signers(341))),
+        EthereumError::NotEnoughSigners
+    );
+    let mut update = chain.update(&env, spec);
+    let mut proof = update.next_committee.get(0).unwrap();
+    proof.committee = chain.members(START).committee(&env);
+    update.next_committee.set(0, proof);
+    assert_eq!(refused(update), EthereumError::BadCommitteeProof);
+    let mut update = chain.update(&env, spec);
+    update.finalized.slot += 32;
+    assert_eq!(refused(update), EthereumError::BadFinalityProof);
+    // No period can be left out: such an update changes nothing.
+    let attested = (START + 2) * SLOTS_PER_PERIOD + 6000;
+    let spec = Spec::new(attested, last, attested + 1).with_next();
+    set_time(&env, Chain::time_of(attested + 1) + 6);
+    let update = chain.update(&env, spec);
+    assert_eq!(client.update(&updates(&env, &[update])).beacon_slot, last);
+    assert_eq!(committees(&client), [START, START + 1]);
 }
 
 #[test]

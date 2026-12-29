@@ -115,8 +115,8 @@ pub struct Update {
     pub signature_slot: u64,
     /// Position in `Config::forks` of the fork the signature was made under.
     pub signature_fork: u32,
-    /// The committee of the next period, or nothing. At least one update per period (27 hours)
-    /// must have it. A list because the SDK's test tools cannot convert an optional struct.
+    /// The committee of the period after that of `attested`, or nothing. At least one update per
+    /// period (27 hours) must have it. A list because the SDK's test tools cannot convert an optional struct.
     pub next_committee: Vec<CommitteeProof>,
 }
 
@@ -160,8 +160,8 @@ pub trait Ethereum {
     fn latest(env: Env) -> Block;
     /// A block accepted during the last day.
     fn block(env: Env, number: u64) -> Option<Block>;
-    /// Whether the client knows the committee of a sync period (`slot / 8192`).
-    fn has_committee(env: Env, period: u64) -> bool;
+    /// The sync periods (`slot / 8192`) whose committees the client knows: one, or two in a row.
+    fn committees(env: Env) -> Vec<u64>;
     fn config(env: Env) -> Config;
 }
 
@@ -191,7 +191,8 @@ pub enum EthereumError {
     BadCommitteeProof = 10,
     /// The execution header is not the one in the beacon block.
     BadExecutionProof = 11,
-    /// The next committee may only come from a period in which a block was finalized.
+    /// The next committee may only come from a period in which a block was finalized, unless
+    /// nothing was finalized for a whole period.
     CommitteeNotFinal = 12,
     /// The execution header has a shape this client does not know, so its rules are unknown.
     UnknownRules = 13,

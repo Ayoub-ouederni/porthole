@@ -191,6 +191,11 @@ pub fn deploy<'a>(env: &'a Env, config: &Config, checkpoint: &Checkpoint) -> Lig
     LightClientClient::new(env, &address)
 }
 
+/// The periods whose committees `client` knows.
+pub fn committees(client: &LightClientClient) -> std::vec::Vec<u64> {
+    client.committees().iter().collect()
+}
+
 pub fn updates(env: &Env, list: &[Update]) -> Vec<Update> {
     Vec::from_slice(env, list)
 }

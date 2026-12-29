@@ -4,7 +4,15 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { bls12_381 } from "@noble/curves/bls12-381.js";
-import { batches, headerRlp, instructionsOf, TRANSACTION_LIMITS, type RpcBlock } from "../src/beacon/index.ts";
+import {
+  batches,
+  bringsCommittee,
+  headerRlp,
+  instructionsOf,
+  TRANSACTION_LIMITS,
+  type ApiUpdate,
+  type RpcBlock,
+} from "../src/beacon/index.ts";
 import * as scval from "../src/scval.ts";
 import { uncompressKey } from "../src/beacon/bls.ts";
 import { branchRoot, exactBranch, headerRoot, ZERO } from "../src/beacon/ssz.ts";
@@ -102,4 +110,20 @@ test("fork dates come from the network when it knows better", () => {
   assert.equal(forkAt(moved, slot), 0);
   assert.equal(forkAt(moved, slot + 32n), 1);
   assert.equal(forkAt(withSchedule(mainnet, schedule.slice(0, 1)), slot * 2n), 0);
+});
+
+test("a committee is learned from an update signed in its period, final or not", () => {
+  const update = (attested: number, finalized: number, signature: number, next = {}) =>
+    ({
+      attested_header: { beacon: { slot: String(attested) } },
+      finalized_header: { beacon: { slot: String(finalized) } },
+      signature_slot: String(signature),
+      next_sync_committee: next,
+    }) as ApiUpdate;
+  const start = 10 * 8192;
+  assert.ok(bringsCommittee(update(start + 100, start + 30, start + 101), 10n));
+  // Nothing was final since the period before. The contract decides whether that lasted long enough.
+  assert.ok(bringsCommittee(update(start + 100, start - 5000, start + 101), 10n));
+  assert.ok(!bringsCommittee(update(start + 8191, start + 30, start + 8192), 10n));
+  assert.ok(!bringsCommittee({ ...update(start + 100, start + 30, start + 101), next_sync_committee: undefined }, 10n));
 });

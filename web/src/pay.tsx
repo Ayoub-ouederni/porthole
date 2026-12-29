@@ -146,8 +146,8 @@ export function Pay() {
         <h3>What the owners sign</h3>
         <p class="action">{proposal ? proposal.request.actions.join(", ") : "…"}</p>
         <p class="note">
-          The account writes this text itself. Their wallets show it, with the network, the account and a number that
-          works once.
+          The account writes this text itself and refuses signatures for any other. The message also names the network
+          and the account, and works once.
         </p>
         <div class="signers" role="group" aria-label="Who signs">
           {people.map(({ name, role }) => (

@@ -38,7 +38,7 @@ fn the_checkpoint_is_the_first_block() {
             (checkpoint.header.slot, 0)
         );
         let period = checkpoint.header.slot / SLOTS_PER_PERIOD;
-        assert!(client.has_committee(&period) && !client.has_committee(&(period + 1)));
+        assert_eq!(committees(&client), [period]);
         assert_eq!(client.config(), recording.config(&env));
         assert_eq!(client.block(&latest.number), Some(latest));
     }
@@ -67,8 +67,7 @@ fn two_periods_are_caught_up_in_one_call() {
         assert_eq!(latest.signers, signers);
         assert_eq!(client.latest(), latest);
         let now = updates.finality.signature_slot / SLOTS_PER_PERIOD;
-        assert!(client.has_committee(&now) && client.has_committee(&(now + 1)));
-        assert!(!client.has_committee(&(now - 1)) && !client.has_committee(&(now - 2)));
+        assert_eq!(committees(&client), [now, now + 1]);
         for index in [2, 4] {
             let number = u64::from_str_radix(
                 recording.block(index)["number"]
@@ -100,10 +99,10 @@ fn one_update_at_a_time() {
             client.update(&common::updates(&env, &updates.period[..1])),
             start
         );
-        assert!(client.has_committee(&(period + 1)));
+        assert_eq!(committees(&client), [period, period + 1]);
         let second = client.update(&common::updates(&env, &updates.period[1..2]));
         assert_same_block(&second, recording.block(2));
-        assert!(!client.has_committee(&period) && client.has_committee(&(period + 2)));
+        assert_eq!(committees(&client), [period + 1, period + 2]);
         let newest = client.update(&common::updates(
             &env,
             std::slice::from_ref(&updates.finality),
@@ -115,7 +114,7 @@ fn one_update_at_a_time() {
             client.update(&common::updates(&env, &updates.period[2..])),
             newest
         );
-        assert!(client.has_committee(&(period + 3)));
+        assert_eq!(committees(&client), [period + 2, period + 3]);
     }
 }
 
@@ -548,7 +547,7 @@ fn a_committee_update_without_its_committee_still_finalizes() {
         let period = update.attested.slot / SLOTS_PER_PERIOD;
         client.update(&common::updates(&env, &[update.clone()]));
         assert_eq!(client.latest().beacon_slot, update.finalized.slot);
-        assert!(!client.has_committee(&(period + 1)));
+        assert_eq!(committees(&client), [period]);
     }
 }
 

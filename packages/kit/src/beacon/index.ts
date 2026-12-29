@@ -19,11 +19,11 @@ import {
 export * from "./lightclient.ts";
 export { executionBlock, headerRlp, type RpcBlock } from "./execution.ts";
 
-/** What the kit needs to know about a deployed client: `latest().beacon_slot`, and
- * `has_committee(period + 1)`. */
+/** What the kit needs to know about a deployed client: `latest().beacon_slot`, and the last of
+ * `committees()`, the newest sync period whose committee it knows. */
 export interface ClientState {
   beaconSlot: bigint;
-  knowsNext: boolean;
+  newestCommittee: bigint;
 }
 
 const SCHEDULE_LIFETIME_MS = 60 * 60 * 1000;
@@ -49,14 +49,16 @@ export function scheduled(network: Network): Promise<Network> {
  * The shortest list of updates that brings a client in `state` to the newest finalized block:
  * one update per period it has not reached, each bringing the committee of the next period,
  * then the newest finality update. Empty if the client is up to date.
+ *
+ * If nothing was final during a period, its update shows a committee that is not final either.
+ * The contract takes it once nothing was final for as long as a period lasts.
  */
 export async function updatesSince(assumed: Network, state: ClientState): Promise<Update[]> {
   const network = await scheduled(assumed);
   const finality = await finalityUpdate(network);
   const now = periodAt(BigInt(finality.signature_slot));
-  const period = periodAt(state.beaconSlot);
-  if (now < period) throw new Error("the beacon API is behind the client");
-  const first = state.knowsNext ? period + 1n : period;
+  if (now < periodAt(state.beaconSlot)) throw new Error("the beacon API is behind the client");
+  const first = state.newestCommittee;
   // The committee that signs in period p comes with the update of period p - 1.
   const updates = await periodUpdates(network, (first < now ? first : now) - 1n, now - 1n);
   const signers = (signing: bigint) => {

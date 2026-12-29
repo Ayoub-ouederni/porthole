@@ -5,7 +5,7 @@
  */
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { equal, fixedHex, fromHex, toHex } from "./bytes.ts";
-import { rpcAnswer, rpcCall } from "./beacon/http.ts";
+import { firstAnswer, rpcCall, rpcRequest, type RpcError } from "./beacon/http.ts";
 import type { Network } from "./networks.ts";
 import type { Call, Missing, Outcome, Proof } from "./types.ts";
 
@@ -146,12 +146,23 @@ export async function codeAt(network: Network, address: string, block: bigint, h
 }
 
 /** What an Ethereum node answers to the same question at the same block. */
-export async function serverAnswer(network: Network, call: Call, block: bigint): Promise<ServerAnswer> {
-  const answer = await rpcAnswer<string>(network.executionRpcs, "eth_call", [callObject(call), quantity(block)]);
-  if ("result" in answer) return { outcome: "Returned", data: fromHex(answer.result) };
-  // A revert may come without data. Any other error means the code was stopped.
-  if (answer.error.data !== undefined || /revert/i.test(answer.error.message)) {
-    return { outcome: "Reverted", data: fromHex(answer.error.data ?? "0x") };
-  }
-  return { outcome: "Halted", data: new Uint8Array() };
+export function serverAnswer(network: Network, call: Call, block: bigint): Promise<ServerAnswer> {
+  return firstAnswer(network.executionRpcs, async (url) => {
+    const answer = await rpcRequest<string>(url, "eth_call", [callObject(call), quantity(block)]);
+    return "result" in answer ? { outcome: "Returned", data: fromHex(answer.result) } : failure(answer.error);
+  });
+}
+
+/** How Geth, Erigon and Reth say that the code broke a rule of the virtual machine. */
+const HALTED =
+  /^(EVM error: \w+$|out of gas|invalid opcode|invalid jump|stack (underflow|limit)|return data out of bounds|write protection|gas uint64 overflow)/;
+
+/**
+ * The outcome that `error` reports. Nodes use the same codes for their own trouble, such as a block
+ * they do not have or too many requests. That says nothing about the call, so it is thrown.
+ */
+export function failure({ code, message, data }: RpcError): ServerAnswer {
+  if (code === 3 || /^execution reverted/i.test(message)) return { outcome: "Reverted", data: fromHex(data ?? "0x") };
+  if (HALTED.test(message)) return { outcome: "Halted", data: new Uint8Array() };
+  throw new Error(message);
 }

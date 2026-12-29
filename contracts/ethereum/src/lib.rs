@@ -3,7 +3,13 @@
 //! It follows Ethereum's sync committee as the light client sync protocol describes
 //! (`ethereum/consensus-specs` v1.7.3, `specs/altair/light-client/sync-protocol.md` with its
 //! Capella, Electra and Gloas changes) and keeps the execution blocks it proves final. Nobody
-//! administers or upgrades it: the deployer vouches for the checkpoint, and for nothing else.
+//! administers or upgrades it: the deployer vouches for the configuration and the checkpoint.
+//!
+//! **If Ethereum stops finalizing**, no newer block can be proven, but committees go on changing
+//! every period. After a whole period without finality the client therefore learns the next
+//! committee from a header that is signed but not final, as the protocol's
+//! `process_light_client_store_force_update` does, and carries on when finality returns. It never
+//! calls such a header final: `latest` and `block` only return blocks that Ethereum finalized.
 #![no_std]
 
 mod bls;
@@ -22,6 +28,9 @@ const SECONDS_PER_SLOT: u64 = 12;
 const SLOTS_PER_EPOCH: u64 = 32;
 const EPOCHS_PER_PERIOD: u64 = 256;
 const SLOTS_PER_PERIOD: u64 = SLOTS_PER_EPOCH * EPOCHS_PER_PERIOD;
+/// Slots without finality after which a header that is not final may show the next committee: the
+/// protocol's `UPDATE_TIMEOUT`.
+const UPDATE_TIMEOUT: u64 = SLOTS_PER_PERIOD;
 /// Stellar closes a ledger about every five seconds.
 const LEDGER_SECONDS: u64 = 5;
 /// Slots a signature may seem ahead. A simulation runs on the last closed ledger, whose time can
@@ -35,6 +44,7 @@ const BLOCK_TTL: u32 = (24 * 60 * 60 / LEDGER_SECONDS) as u32;
 enum Key {
     Config,
     Latest,
+    Anchor,
     Bounds,
     Committee(u64),
     Block(u64),
@@ -102,7 +112,7 @@ impl LightClient {
         env.storage().instance().set(&Key::Config, &config);
         store.set_committee(period(header.slot), &committee);
         let block = store.finalize(block, header, 0);
-        store.save(&block, &forks);
+        store.save(&block, header.slot, &forks);
         Ok(())
     }
 }
@@ -126,8 +136,13 @@ impl Ethereum for LightClient {
         env.storage().temporary().get(&Key::Block(number))
     }
 
-    fn has_committee(env: Env, period: u64) -> bool {
-        env.storage().persistent().has(&Key::Committee(period))
+    fn committees(env: Env) -> Vec<u64> {
+        let first = period(Store::anchor(&env));
+        let mut periods = Vec::from_array(&env, [first]);
+        if env.storage().persistent().has(&Key::Committee(first + 1)) {
+            periods.push_back(first + 1);
+        }
+        periods
     }
 
     fn config(env: Env) -> Config {
@@ -222,6 +237,10 @@ impl Store {
         env.storage().instance().get(&Key::Latest).unwrap()
     }
 
+    fn anchor(env: &Env) -> u64 {
+        env.storage().instance().get(&Key::Anchor).unwrap()
+    }
+
     fn bounds(env: &Env) -> Vec<Boundary> {
         env.storage().instance().get(&Key::Bounds).unwrap()
     }
@@ -265,9 +284,10 @@ impl Store {
 
     /// Writes the instance and keeps it alive as long as the committees. The code is left to
     /// anyone's `extend`, so that updaters do not pay its rent.
-    fn save(&self, latest: &Block, forks: &Forks) {
+    fn save(&self, latest: &Block, anchor: u64, forks: &Forks) {
         let instance = self.env.storage().instance();
         instance.set(&Key::Latest, latest);
+        instance.set(&Key::Anchor, &anchor);
         instance.set(&Key::Bounds, &Vec::from_slice(&self.env, forks.bounds()));
         self.env.deployer().extend_ttl_for_contract_instance(
             self.env.current_contract_address(),
@@ -294,7 +314,10 @@ struct Client {
     forks: Forks,
     store: Store,
     latest: Block,
-    /// Period of the latest finalized header, whose committee the client always knows.
+    /// Slot of the newest header the client relies on: that of `latest`, or a later one that
+    /// showed a committee while Ethereum did not finalize.
+    anchor: u64,
+    /// Period of `anchor`, whose committee the client always knows.
     period: u64,
     current: Cached,
     next: Cached,
@@ -311,7 +334,7 @@ impl Client {
         }
         let forks = Forks::new(&config)?.with_bounds(&Store::bounds(&env));
         let store = Store::new(&env, &config);
-        let period = period(latest.beacon_slot);
+        let anchor = Store::anchor(&env);
         Ok(Client {
             env,
             config,
@@ -319,7 +342,8 @@ impl Client {
             forks,
             store,
             latest,
-            period,
+            anchor,
+            period: period(anchor),
             current: Cached::Unread,
             next: Cached::Unread,
             changed: false,
@@ -346,6 +370,11 @@ impl Client {
         }
     }
 
+    /// Period of the newest committee the client knows.
+    fn newest_committee(&mut self) -> u64 {
+        self.period + self.committee(self.period + 1).is_some() as u64
+    }
+
     /// Applies `update` if it brings a newer finalized block or the next committee, and skips it
     /// otherwise before any costly check, since somebody else may have been faster.
     fn apply(&mut self, update: &Update) -> Result<(), Error> {
@@ -355,9 +384,7 @@ impl Client {
         let attested_period = period(attested.slot);
         let finalized_period = period(finalized.slot);
         let newer = finalized.slot > self.latest.beacon_slot;
-        let teaches = next_proof.is_some()
-            && attested_period == self.period
-            && self.committee(self.period + 1).is_none();
+        let teaches = next_proof.is_some() && attested_period == self.newest_committee();
         if !newer && !teaches {
             return Ok(());
         }
@@ -387,7 +414,11 @@ impl Client {
             finalized.slot / SLOTS_PER_EPOCH,
         )?;
         let attested_layout = forks.layout(update.attested_fork)?;
-        if next_proof.is_some() && attested_period != finalized_period {
+        // A committee is fixed when the period before it begins. Once a block of that period is
+        // final, no reorganization can change it.
+        let committee_final = attested_period == finalized_period;
+        let overdue = self.clock.slot > self.anchor.max(finalized.slot) + UPDATE_TIMEOUT;
+        if next_proof.is_some() && !committee_final && !overdue {
             return Err(Error::CommitteeNotFinal);
         }
 
@@ -451,12 +482,17 @@ impl Client {
                 self.rotate();
             }
             self.latest = self.store.finalize(block, finalized, signers);
+            self.anchor = self.anchor.max(finalized.slot);
         }
-        if let Some(next) = next {
-            if attested_period == self.period && self.committee(self.period + 1).is_none() {
-                self.store.set_committee(self.period + 1, &next);
-                self.next = Cached::Known(next);
+        if let Some(next) = next.filter(|_| teaches) {
+            if attested_period > self.period {
+                self.rotate();
             }
+            if !committee_final {
+                self.anchor = self.anchor.max(attested.slot);
+            }
+            self.store.set_committee(self.period + 1, &next);
+            self.next = Cached::Known(next);
         }
         self.changed = true;
         Ok(())
@@ -472,7 +508,7 @@ impl Client {
 
     fn save(&self) {
         if self.changed {
-            self.store.save(&self.latest, &self.forks);
+            self.store.save(&self.latest, self.anchor, &self.forks);
         }
     }
 }

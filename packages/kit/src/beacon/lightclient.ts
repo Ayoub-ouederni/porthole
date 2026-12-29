@@ -137,7 +137,8 @@ export async function toCheckpoint(network: Network, bootstrap: ApiBootstrap): P
 
 /**
  * `api` as an `Update` signed by `signers`. `withCommittee` keeps the next committee, which the
- * contract only takes from an update whose attested and finalized headers share a period.
+ * contract only takes from an update whose attested and finalized headers share a period, or
+ * after a period without finality.
  */
 export async function toUpdate(network: Network, api: ApiUpdate, signers: CommitteeKeys, withCommittee: boolean): Promise<Update> {
   const attested = beaconHeader(api.attested_header.beacon);
@@ -194,12 +195,11 @@ export async function bootstrap(network: Network, blockRoot: Uint8Array): Promis
   return answer.data;
 }
 
-/** Whether `api` can bring the committee of the next period: everything in one period. */
+/** Whether `api` can bring the committee of the next period: signed in this one, about this one. */
 export function bringsCommittee(api: ApiUpdate, period: bigint): boolean {
   return (
     api.next_sync_committee !== undefined &&
     periodAt(BigInt(api.attested_header.beacon.slot)) === period &&
-    periodAt(BigInt(api.finalized_header.beacon.slot)) === period &&
     periodAt(BigInt(api.signature_slot)) === period
   );
 }

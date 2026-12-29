@@ -58,7 +58,7 @@ Rust 1.101.0. `npm run build:contracts` needs the Stellar CLI 30.1.0 and gives t
 
 - What is not supported is refused by name. Never return an answer that might be wrong.
 - No large `match` in a loop in contract code: Stellar charges for every arm. See
-  `crates/evm/src/table.rs`.
+  `crates/evm/src/instructions.rs`.
 - `web/dist` is committed, so that `npm start` needs nothing. Build it again after a change in `web`,
   `packages/kit` or `recordings`; the checks on GitHub compare.
 - After a change in a contract: `npm run build:contracts`, `npm run deploy`, `npm run record:demo`,

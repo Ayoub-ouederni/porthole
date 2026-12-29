@@ -57,8 +57,8 @@ impl Ethereum for FixedBlock {
             .find(|block| block.number == number)
     }
 
-    fn has_committee(_env: Env, _period: u64) -> bool {
-        false
+    fn committees(env: Env) -> List<u64> {
+        List::new(&env)
     }
 
     fn config(env: Env) -> Config {

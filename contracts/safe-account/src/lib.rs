@@ -5,9 +5,11 @@
 //! account asks `isValidSignature`, and Porthole runs that on Ethereum's proven state. Owners who
 //! join or leave the Safe on Ethereum therefore do so here too, without a transaction on Stellar.
 //!
-//! The owners do not sign a mere hash. They sign a sentence for every call, such as "Send 25 XLM
-//! to G...", which their wallets display. This contract writes the sentences itself, from the
-//! calls that are really about to happen, so nobody can show the owners one thing and do another.
+//! The owners do not sign a mere hash. They sign typed data (EIP-712) with a sentence for every
+//! call, such as "Send 25 XLM to G...". This contract writes the sentences itself, from the calls
+//! that are really about to happen, so nobody can show the owners one thing and do another. An
+//! application that asks the Safe for the message can display them. A wallet that signs the
+//! Safe's own message, `SafeMessage(bytes message)`, displays only the hash of all this.
 #![no_std]
 
 extern crate alloc;

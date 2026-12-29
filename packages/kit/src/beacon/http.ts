@@ -60,36 +60,23 @@ export interface RpcError {
   data?: string;
 }
 
-/** Errors that say something about the node, not about the question. */
-const NODE_ERRORS = new Set([-32700, -32600, -32601, -32602, -32603, -32001, -32002, -32004, -32005, -32016, -32029, 429]);
-
-/**
- * A JSON-RPC call to the first execution node that answers and whose answer passes `check`. An
- * error counts as an answer if it is about the question, as a revert is in `eth_call`.
- */
-export function rpcAnswer<T>(
-  rpcs: string[],
+/** One JSON-RPC request. Whether an error is an answer is for the caller to say. */
+export async function rpcRequest<T>(
+  url: string,
   method: string,
   params: unknown[],
-  check: (result: T) => void = () => {},
 ): Promise<{ result: T } | { error: RpcError }> {
-  return firstAnswer(rpcs, async (url) => {
-    const answer = (await requestJson(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
-    })) as { result?: T | null; error?: RpcError };
-    if (answer.error) {
-      if (NODE_ERRORS.has(answer.error.code)) throw new Error(answer.error.message);
-      return { error: answer.error };
-    }
-    if (answer.result == null) throw new Error(`${method} returned nothing`);
-    check(answer.result);
-    return { result: answer.result };
-  });
+  const answer = (await requestJson(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }),
+  })) as { result?: T | null; error?: RpcError };
+  if (answer.error) return { error: answer.error };
+  if (answer.result == null) throw new Error(`${method} returned nothing`);
+  return { result: answer.result };
 }
 
-/** Like `rpcAnswer`, for questions to which an error is never an answer. */
+/** The result of the first execution node that has one and whose result passes `check`. */
 export function rpcCall<T>(
   rpcs: string[],
   method: string,
@@ -97,8 +84,9 @@ export function rpcCall<T>(
   check: (result: T) => void = () => {},
 ): Promise<T> {
   return firstAnswer(rpcs, async (url) => {
-    const answer = await rpcAnswer<T>([url], method, params, check);
+    const answer = await rpcRequest<T>(url, method, params);
     if ("error" in answer) throw new Error(answer.error.message);
+    check(answer.result);
     return answer.result;
   });
 }

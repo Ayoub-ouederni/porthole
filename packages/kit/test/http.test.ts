@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { firstAnswer } from "../src/beacon/http.ts";
+import { failure } from "../src/state.ts";
 
 const urls = ["https://one.test", "https://two.test", "https://three.test"];
 const after = <T>(ms: number, value: T) => new Promise<T>((resolve) => setTimeout(resolve, ms, value));
@@ -46,4 +47,36 @@ test("names every endpoint that failed", async () => {
     firstAnswer(urls, () => Promise.reject(new Error("down"))),
     /one\.test: down\n {2}two\.test: down\n {2}three\.test: down/,
   );
+});
+
+// Every error below is what a public node answered on 29 December 2026.
+test("tells a call that failed from a node that did", () => {
+  const word = `0x${"00".repeat(31)}2a`;
+  assert.deepEqual(failure({ code: 3, message: "execution reverted", data: "0x" }), {
+    outcome: "Reverted",
+    data: new Uint8Array(),
+  });
+  assert.equal(failure({ code: 3, message: "execution reverted: \0*", data: word }).data[31], 42);
+  for (const [code, message] of [
+    [-32000, "invalid opcode: INVALID"],
+    [-32000, "invalid opcode: opcode 0xc not defined"],
+    [-32000, "invalid jump destination"],
+    [-32000, "out of gas"],
+    [-32000, "stack underflow (0 <=> 2)"],
+    [-32000, "stack limit reached 1024 (1023)"],
+    [-32000, "return data out of bounds"],
+    [-32003, "EVM error: InvalidFEOpcode"],
+    [-32003, "EVM error: StackUnderflow"],
+    [-32003, "out of gas: gas required exceeds: 200000"],
+  ] as const) {
+    assert.equal(failure({ code, message }).outcome, "Halted", message);
+  }
+  for (const [code, message] of [
+    [-32000, "header not found"],
+    [-32001, "block not found: 0xfffffff"],
+    [-32003, "out of memory: memory limit exceeded during memory expansion"],
+    [15, "You reached Public endpoint rate limit, please upgrade to paid plan"],
+  ] as const) {
+    assert.throws(() => failure({ code, message }), new Error(message));
+  }
 });

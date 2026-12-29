@@ -2,7 +2,6 @@
 import { Address, xdr } from "@stellar/stellar-sdk";
 import { batches, type ClientState } from "./beacon/index.ts";
 import { toHex } from "./bytes.ts";
-import { periodAt } from "./networks.ts";
 import * as codec from "./scval.ts";
 import type { EthereumSource, GrowingProof } from "./source.ts";
 import type { StateBlock } from "./state.ts";
@@ -63,13 +62,12 @@ export class Porthole<S extends Stellar = Stellar> {
 
   async clientState(latest?: Block): Promise<ClientState> {
     const { beaconSlot } = latest ?? (await this.latest());
-    const next = codec.u64.encode(periodAt(beaconSlot) + 1n);
-    const known = await this.#read(this.addresses.ethereum, "has_committee", [next]);
-    return { beaconSlot, knowsNext: known.type === "scvBool" && known.b };
+    const committees = codec.vec(codec.u64).decode(await this.#read(this.addresses.ethereum, "committees"));
+    return { beaconSlot, newestCommittee: committees.at(-1)! };
   }
 
-  async #read(contract: string, method: string, args: xdr.ScVal[] = []): Promise<xdr.ScVal> {
-    const run = await this.stellar.simulate({ contract, method, args });
+  async #read(contract: string, method: string): Promise<xdr.ScVal> {
+    const run = await this.stellar.simulate({ contract, method, args: [] });
     if (!run.value) throw new Error(`${method} failed: ${run.failure?.detail}`);
     return run.value;
   }
@@ -98,8 +96,8 @@ export class Porthole<S extends Stellar = Stellar> {
   }
 
   async #news(latest: Block, whole: boolean): Promise<Update[]> {
-    const { beaconSlot, knowsNext } = await this.clientState(latest);
-    return this.source.updates({ beaconSlot: whole ? beaconSlot - 1n : beaconSlot, knowsNext });
+    const { beaconSlot, newestCommittee } = await this.clientState(latest);
+    return this.source.updates({ beaconSlot: whole ? beaconSlot - 1n : beaconSlot, newestCommittee });
   }
 
   /** The question as a call of the contract. */

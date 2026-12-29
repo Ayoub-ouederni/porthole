@@ -22,7 +22,7 @@ use soroban_sdk::xdr::{
 };
 use soroban_sdk::{
     contracttype, vec, Address, Bytes, BytesN, Env, Error, IntoVal, Map, Symbol, TryIntoVal, Val,
-    Vec as List,
+    Vec as List, I256, U256,
 };
 use std::path::Path;
 
@@ -410,6 +410,8 @@ fn owners_read_what_will_happen() {
         Symbol::new(env, "price").into_val(env),
         (-3i128).into_val(env),
     );
+    let mut lowest = [0; 32];
+    lowest[0] = 0x80;
     let arguments: List<Val> = vec![
         env,
         1u32.into_val(env),
@@ -419,6 +421,13 @@ fn owners_read_what_will_happen() {
         Bytes::from_slice(env, &[0xab, 1]).into_val(env),
         vec![env, 1u64, 2].into_val(env),
         entries.into_val(env),
+        Symbol::new(env, "nothing").into_val(env),
+        Symbol::new(env, "25").into_val(env),
+        U256::from_u32(env, 25).into_val(env),
+        U256::from_u32(env, 0).into_val(env),
+        U256::from_be_bytes(env, &Bytes::from_array(env, &[0xff; 32])).into_val(env),
+        I256::from_i32(env, -300).into_val(env),
+        I256::from_be_bytes(env, &Bytes::from_array(env, &lowest)).into_val(env),
     ];
     let action = Action {
         contract: bank.account.address.clone(),
@@ -427,7 +436,13 @@ fn owners_read_what_will_happen() {
     };
     assert_eq!(
         bank.sentence(&action, &[]),
-        r#"Call anything on this account with (1, true, nothing, "a\x22) and \x22b\x0a", 0xab01, [1, 2], {price: -3})"#
+        [
+            r#"Call anything on this account with (1, true, nothing, "a\x22) and \x22b\x0a", "#,
+            "0xab01, [1, 2], {'price': -3}, 'nothing', '25', 25, 0, ",
+            "115792089237316195423570985008687907853269984665640564039457584007913129639935, -300, ",
+            "-57896044618658097711785492504343953926634992332820282019728792003956564819968)",
+        ]
+        .concat()
     );
 }
 

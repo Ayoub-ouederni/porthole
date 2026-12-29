@@ -3,6 +3,10 @@
 **Your Safe on Ethereum controls an account on Stellar. A Stellar contract runs the Safe's own code
 on Ethereum state that it has proved. No bridge, no oracle, no zero-knowledge proof.**
 
+It builds on [sahit](https://github.com/rbeyzas/sahit), which verified Ethereum on Stellar first, and
+on an idea that [alexeuler](https://ethresear.ch/t/onchain-computation-proofs-for-evm/17804)
+published in 2023. [What is new](#what-came-before-and-what-is-new) is said below.
+
 ![The page: two owners signed, and the Safe's account pays on Stellar](docs/porthole.webp)
 
 ## Try it
@@ -54,7 +58,8 @@ call.
   committee and storage proofs on Stellar before us. Our light client is our own code, written from
   Ethereum's specification, but sahit showed that the idea fits into a Stellar transaction.
 - [**alexeuler**](https://ethresear.ch/t/onchain-computation-proofs-for-evm/17804) described in 2023
-  how a contract on one chain can run code of another on proven state.
+  how a contract can run Ethereum code on proven state, to show on Ethereum itself what a call
+  returned in an earlier block.
 
 New here, as far as we know:
 
@@ -76,8 +81,12 @@ New here, as far as we know:
    Stellar account for every application. Its "signature" is the approval of the Safe's owners: the
    account asks the Safe `isValidSignature`, through Porthole.
 
-The update of the light client and the call are one transaction, so nobody has to keep a server
-running for this. What the owners sign contains the network, the account, a number that works once,
+The update of the light client and the call are one transaction, so there is no server of ours in
+between: whoever asks brings the news from Ethereum along. Somebody has to do so at least every 14
+days, or the light client stops for good. For the contracts below, a
+[daily job on GitHub](.github/workflows/keep.yml) does it, and anybody else can.
+
+What the owners sign contains the network, the account, a number that works once,
 and a sentence such as "Send 25 XLM to G…" that the account writes itself.
 
 [`docs/FORMAT.md`](docs/FORMAT.md) describes all formats.
@@ -86,30 +95,30 @@ and a sentence such as "Send 25 XLM to G…" that the account writes itself.
 
 | | Ethereum | Sepolia |
 | --- | --- | --- |
-| Porthole | [`CAA76MAT…`](https://stellar.expert/explorer/testnet/contract/CAA76MATBAJH2ZPZ77VPVXOMBRWL24TQBLPDUJQLOHPJYPIHEYSJZOIR) | [`CDH3KSZE…`](https://stellar.expert/explorer/testnet/contract/CDH3KSZEJUQWFP5ESBKDSQD55DHBTKK5FLBHLIXSDSAHHN7MVT4NGMD7) |
-| Light client | [`CCDSDMYQ…`](https://stellar.expert/explorer/testnet/contract/CCDSDMYQDSJA42EST4ZIIGS2QP42DIZAPW7HIGACDSGPRMS3GY4PKASH) | [`CDG2MKLI…`](https://stellar.expert/explorer/testnet/contract/CDG2MKLI4WTABIE3W3BPOZ52SNLFIPFESG3LTRHEB5O6V7WLZR6CFKYT) |
-| Accounts of Safes | [`CCX5E2LS…`](https://stellar.expert/explorer/testnet/contract/CCX5E2LSBJRSIOG4GPBSWD3GX5KFI4PSZQCKPIIFXPEBRDQP7WDE5OIF) | [`CAG365K2…`](https://stellar.expert/explorer/testnet/contract/CAG365K2FIINHDCLHENVZFE652D2LBCJT7MM4CEPW5FN2ZLTG34JPNP5) |
+| Porthole | [`CDOVRNFR…`](https://stellar.expert/explorer/testnet/contract/CDOVRNFRXHPY4BBVMRNBV4MG7K3R5B4BPVDJXX7VIATRDCQLTKVW6FMJ) | [`CAT5WZSQ…`](https://stellar.expert/explorer/testnet/contract/CAT5WZSQNVZPDOOM4UECJGSLCAPLFJIIAZ6LCQITWPW5NYPRBYKYQSOP) |
+| Light client | [`CA2BGLBP…`](https://stellar.expert/explorer/testnet/contract/CA2BGLBPXNTIQT3K7ITRKGZXZ4OMBRD4XLOUL6AM23LMH2HQGLYYYLBZ) | [`CBBI5FRP…`](https://stellar.expert/explorer/testnet/contract/CBBI5FRP2AMGDEZYUC7S7N4CXJ6PDIQASUGTCM57XSRMH5ZBTMOOE2RA) |
+| Accounts of Safes | [`CDGQCHWH…`](https://stellar.expert/explorer/testnet/contract/CDGQCHWH4Z72H2TGNDH33SKDWN7IE4TE4L3JETZNZ2LGCERXN5QBIGYS) | [`CBPTGMKW…`](https://stellar.expert/explorer/testnet/contract/CBPTGMKW7IX4HZF3QPLOXNCFUGG44ZG3G7MJA63CT2DUCJP6RBDE6V6V) |
 
 The demo's Safe is
 [`0x12afBBF4…`](https://sepolia.etherscan.io/address/0x12afBBF475ed8Bd12E3b922F418946C2f6780F09) on
-Sepolia and [`CAC23D2Z…`](https://stellar.expert/explorer/testnet/contract/CAC23D2Z5ZKSY42DWGNNPFRJLAN6KIDPPLXLNNBH5SXNBW6OSK45LMF6)
+Sepolia and [`CCV76XXQ…`](https://stellar.expert/explorer/testnet/contract/CCV76XXQQW4TGBDIJOSTYMDBTO36252B7ZAXSVC5LZTU3XZTYYTV5UYM)
 on Stellar. No contract has an owner or can be upgraded.
 
 | Transaction | |
 | --- | --- |
-| The Safe pays 25 XLM | [`826b636b…`](https://stellar.expert/explorer/testnet/tx/826b636bb2e10210e91f4d11a4494cdb676b2336291f3a5459ebb3f92a9e6d39) |
-| Uniswap's Quoter, which swaps and takes it back, says what one ether costs | [`e3160cbd…`](https://stellar.expert/explorer/testnet/tx/e3160cbd004d475b75e823722005e59a987a26f24e63ed18a0947b83670a71e0) |
-| The example contract asks for the size of BUIDL | [`d10ffbd8…`](https://stellar.expert/explorer/testnet/tx/d10ffbd82dc1ed50c95f8d569dfc1202daf70b29da4896bcb028da6e3499c3a9) |
+| The Safe pays 25 XLM | [`774601f1…`](https://stellar.expert/explorer/testnet/tx/774601f13040372cdf4bfa7a410e8b3d42a4862340fbd6b52e296823b1407b13) |
+| Uniswap's Quoter, which swaps and takes it back, says what one ether costs | [`b415326d…`](https://stellar.expert/explorer/testnet/tx/b415326d6f45fa8ca9a18c74348faa6ffcd9197a2282e1776e0835627a0054a9) |
+| The example contract asks for the size of BUIDL | [`6f7e3649…`](https://stellar.expert/explorer/testnet/tx/6f7e3649755a987f961f9105c5a12db9c917f3da163de75ff80554060556524b) |
 | Attempts to cheat, each refused with a name | [`docs/ATTACKS.md`](docs/ATTACKS.md) |
 
-`npm run verify` compares these contracts with the ones in this repository, and the blocks they know
-with Ethereum. `npm run deploy` puts up a fresh set.
+`npm run verify` compares these contracts with the ones in this repository, and the settings,
+validators and blocks they trust with Ethereum. `npm run deploy` puts up a fresh set.
 
 ## What we checked
 
 | Check | Result | Run it |
 | --- | --- | --- |
-| Ethereum's own tests for the rules of today (Osaka) and of the next upgrade (Amsterdam), gas included | 29,721 of 29,721 | [every push](.github/workflows/checks.yml) |
+| Ethereum's own [state tests](https://github.com/ethereum/execution-specs) for the rules of today (Osaka) and of the next upgrade (Amsterdam), gas included | 29,721 of the 29,721 that run code. The other 1,850 are about transactions that Ethereum rejects before any code runs | [every push](.github/workflows/checks.yml) |
 | Random programs, compared with [revm](https://github.com/bluealloy/revm) | 928,000, no difference | [every push](.github/workflows/checks.yml), new ones |
 | Recorded calls to real contracts: Aave, Curve, Uniswap, Chainlink, BUIDL, ten Safes of three versions | 81 of 81 as on Ethereum | [every push](.github/workflows/checks.yml) |
 | The same with random damage to the proof | 1,200, never a wrong answer | [every push](.github/workflows/checks.yml) |
@@ -122,32 +131,40 @@ Asking is a simulation and free. In a transaction, all fees on the test network:
 
 | | XLM | of 400 M instructions |
 | --- | --- | --- |
-| A question, or a payment by a Safe | 0.004 to 0.021 | 10 to 80 M |
-| Bringing a light client up to date after a day | 0.017 to 0.024 | |
+| A question, or a payment by a Safe | 0.002 to 0.022 | 10 to 80 M |
+| Bringing a light client up to date after a day | 0.017 to 0.027 | |
 | Opening the account of a Safe | 0.005 | 2 M |
 
-Stellar also charges rent. The contracts and the saved Ethereum codes cost 700 to 800 XLM for 180
+Stellar also charges rent. The contracts and the saved Ethereum codes cost about 800 XLM for 180
 days, once for everybody. Payments only renew the account's own few bytes.
 
 ## Limits, and whom you trust
 
 - **Nobody has audited this.** It is on the test network. Do not give it money.
+- **You trust whoever deployed a light client** to have started it from the real Ethereum, until you
+  check it with `npm run verify`. After that nobody can change its settings or its code.
 - **You trust Ethereum's sync committee**: 512 validators drawn at random every 27 hours, of whom two
   thirds must sign. They are not punished for signing a lie, as validators otherwise are.
 - **It is late.** Ethereum needs 13 to 20 minutes to make a block final. The account refuses a state
   older than 30 minutes, so an owner who was removed can still sign for that long.
-- **If Ethereum stops making blocks final, the Safe's account is frozen** until it goes on. After 14
-  days without an update a light client stops for good, because its committee is too old to trust.
-  While all is well, the Safe can move its account to another Porthole, and it can name an address
-  that may do so after a long silence. Without such an address, a frozen account stays frozen.
+- **If Ethereum stops making blocks final, the Safe's account is frozen** until it goes on. The light
+  client follows the change of validators through such a time, but after 14 days without a final
+  block it stops for good, because its committee is too old to trust.
+- **The way out must be chosen before.** While all is well, the Safe can move its account to another
+  Porthole. It can also name an address that may do so once the account has approved nothing for a
+  time that the Safe chooses, 30 days or more. That address then controls the account, even if the
+  Safe could still answer. Without such an address, a frozen account stays frozen.
 - **Read only.** Nothing on Ethereum changes, and a call with `value` or as a contract creation is
   not possible.
 - **What it cannot do it refuses**, by name. It never guesses. The limits are those of a Stellar
   transaction: 400 M instructions, 40 MB of memory, 129 KB of data.
+- **As in `eth_call`, a question pays nothing**: `GASPRICE` and `BASEFEE` are zero.
 - **Signatures with a high `s`** are brought to the low form before Stellar's function sees them,
   because Ethereum's `ecrecover` accepts both.
-- **What wallets show.** The Safe app shows the owners the sentence. A wallet that is asked to sign
-  directly, like on the page, shows a `SafeMessage` with the hash of it.
+- **What wallets show.** The page shows the sentence, and the account refuses signatures for any other.
+  But a wallet that signs for a Safe, as on the page, displays a `SafeMessage` with a hash, not the
+  sentence. An owner has to trust the page there, or compute the hash again. We have not tried the
+  Safe's own app, which receives the message itself.
 - **The Safe reads only as many signatures as it needs.** Two good ones and a bad third are fine.
 
 What is not real in the demo: the test network's coins, the three payees, and the demo's Safe, whose
@@ -163,7 +180,7 @@ Two things that we learned the hard way:
   `block` when the program enters it, including the parts that it then jumps over. An interpreter is
   one large `match` in a loop, and ours first cost 49,000 instructions for each Ethereum
   instruction. With a small function for each and a table of functions it costs 14 times less. See
-  [`table.rs`](crates/evm/src/table.rs).
+  [`instructions.rs`](crates/evm/src/instructions.rs).
 - **An invalid signature or curve point stops the whole transaction.** If that must be an ordinary
   result, put the check into a contract of its own and use `try_`. See
   [`contracts/precompiles`](contracts/precompiles/src/lib.rs).

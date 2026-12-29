@@ -1,7 +1,8 @@
 //! Turns a call into a sentence that the owners of a Safe can read.
 //!
 //! Every part of a sentence is either written here or comes from the call itself. Text from a
-//! call is quoted and escaped, so an argument cannot pretend to be another sentence.
+//! call is quoted and escaped, so an argument cannot pretend to be another sentence, or another
+//! kind of argument: "text", 'symbol', 0xbytes, and numbers in decimal whatever their size.
 
 use crate::message::text;
 use crate::{AccountError, Asset};
@@ -146,15 +147,21 @@ fn value(env: &Env, out: &mut String, value: &Val, depth: u32) -> Result<(), Acc
     } else if let Some(address) = recipient(env, value) {
         out.push_str(&address);
     } else if let Ok(name) = Symbol::try_from_val(env, value) {
-        out.push_str(symbol(env, &name)?.as_ref());
+        write!(out, "'{}'", AsRef::<str>::as_ref(&symbol(env, &name)?))
+            .map_err(|_| AccountError::UnreadableAction)?;
     } else if let Ok(string) = soroban_sdk::String::try_from_val(env, value) {
         quoted(out, &text(&string));
     } else if let Ok(bytes) = Bytes::try_from_val(env, value) {
         hexadecimal(out, bytes.iter());
     } else if let Ok(number) = U256::try_from_val(env, value) {
-        hexadecimal(out, number.to_be_bytes().iter());
+        decimal(out, &to_array(&number.to_be_bytes()));
     } else if let Ok(number) = I256::try_from_val(env, value) {
-        hexadecimal(out, number.to_be_bytes().iter());
+        let mut bytes = to_array(&number.to_be_bytes());
+        if bytes[0] >= 0x80 {
+            out.push('-');
+            negate(&mut bytes);
+        }
+        decimal(out, &bytes);
     } else if let Ok(time) = Timepoint::try_from_val(env, value) {
         out.push_str(&time.to_unix().to_string());
     } else if let Ok(duration) = Duration::try_from_val(env, value) {
@@ -215,6 +222,37 @@ fn quoted(out: &mut String, bytes: &[u8]) {
         }
     }
     out.push('"');
+}
+
+fn to_array(bytes: &Bytes) -> [u8; 32] {
+    let mut array = [0; 32];
+    bytes.copy_into_slice(&mut array);
+    array
+}
+
+/// The two's complement of a big-endian number.
+fn negate(number: &mut [u8; 32]) {
+    let mut carry = true;
+    for byte in number.iter_mut().rev() {
+        (*byte, carry) = (!*byte).overflowing_add(carry as u8);
+    }
+}
+
+fn decimal(out: &mut String, number: &[u8; 32]) {
+    // 2^256 has 78 digits. The last one comes first here.
+    let mut digits = [0u8; 78];
+    for byte in number {
+        let mut carry = *byte as u32;
+        for digit in &mut digits {
+            carry += *digit as u32 * 256;
+            *digit = (carry % 10) as u8;
+            carry /= 10;
+        }
+    }
+    let first = digits.iter().rposition(|digit| *digit != 0).unwrap_or(0);
+    for digit in digits[..=first].iter().rev() {
+        out.push(char::from(b'0' + digit));
+    }
 }
 
 fn hexadecimal(out: &mut String, bytes: impl Iterator<Item = u8>) {

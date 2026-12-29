@@ -50,6 +50,10 @@ signature shows which fork was active. `signature_fork`, `attested_fork` and `ex
 the layout of each part. How the client keeps an update from naming the wrong one is described in
 `contracts/ethereum/src/forks.rs`.
 
+**Without finality.** The next committee normally comes with a block that is final in the same period
+of 27 hours. If nothing was final for a whole period, the light client takes it from a header that is
+signed but not final, as Ethereum's light client protocol does. It uses that header for nothing else.
+
 ## Calls
 
 | Call | What it does |

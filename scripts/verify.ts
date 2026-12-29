@@ -6,20 +6,31 @@
  * Stellar names a contract's code by its SHA-256. So this hashes the files in `wasm/`, asks the
  * network which code each contract has, and reads back how the contracts are connected. To check
  * that `wasm/` comes from the source, run `npm run build:contracts`: git shows no difference.
+ *
+ * Whoever deployed a light client chose its settings and the block it starts from, and could have
+ * chosen a chain of their own. So this also compares the settings with those in this repository, and
+ * the validators and the newest block it trusts with what public Ethereum nodes say.
  */
 import { readFile } from "node:fs/promises";
 import { Address, hash, xdr } from "@stellar/stellar-sdk";
 import { rpcCall } from "../packages/kit/src/beacon/http.ts";
 import { fromHex, toHex } from "../packages/kit/src/bytes.ts";
-import { contractConfig, networks } from "../packages/kit/src/networks.ts";
+import { CommitteeKeys, periodUpdates, scheduled } from "../packages/kit/src/beacon/index.ts";
+import { contractConfig, networks, type Network } from "../packages/kit/src/networks.ts";
 import { demoSafe } from "../packages/kit/src/questions.ts";
 import * as codec from "../packages/kit/src/scval.ts";
+import type { Committee, Config } from "../packages/kit/src/types.ts";
 import { LiveStellar } from "../packages/kit/src/stellar.ts";
 import { readDeployments, root } from "./common.ts";
 
 const deployments = await readDeployments();
 const stellar = new LiveStellar(deployments);
 let wrong = 0;
+
+/** See `contracts/ethereum/src/forks.rs`. */
+const boundary = codec.struct<{ before: bigint; after: bigint }>({ before: codec.u64, after: codec.u64 });
+/** Long values are printed by their hash. */
+const short = (value: Uint8Array) => `SHA-256 ${toHex(hash(Buffer.from(value))).slice(2, 18)}`;
 
 function check(what: string, found: string, expected: string): void {
   const right = found === expected;
@@ -63,6 +74,38 @@ async function settingOf(contract: string, name: string): Promise<xdr.ScVal> {
   return found.val;
 }
 
+/** The validators that `client` trusts for a sync period, read from its storage. */
+async function trustedCommittee(client: string, period: bigint): Promise<Committee> {
+  const key = new xdr.LedgerKeyContractData({
+    contract: Address.fromString(client).toScAddress(),
+    key: xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Committee"), codec.u64.encode(period)]),
+    durability: xdr.ContractDataDurability.persistent,
+  });
+  const [entry] = await stellar.entries([xdr.LedgerKey.contractData(key)]);
+  if (entry?.data.type !== "contractData") throw new Error(`${client} has no committee of period ${period}`);
+  return codec.committee.decode(entry.data.contractData.val);
+}
+
+/** The same validators, as a beacon node names them. */
+async function realCommittee(network: Network, period: bigint): Promise<Committee> {
+  const update = (await periodUpdates(network, period - 1n, period - 1n)).get(period - 1n);
+  if (!update?.next_sync_committee) throw new Error(`no node names the committee of period ${period}`);
+  return new CommitteeKeys(update.next_sync_committee).committee;
+}
+
+const settings = (config: Config): [string, string][] => [
+  ["chain", String(config.chainId)],
+  ["genesis", `${toHex(config.genesisValidatorsRoot)} at ${config.genesisTime}`],
+  [
+    "forks",
+    config.forks
+      .map((fork) => [toHex(fork.version), fork.finalizedRoot, fork.currentCommittee, fork.nextCommittee, fork.blockHash])
+      .map((fork) => fork.join(" "))
+      .join(", "),
+  ],
+  ["stops without news after", `${config.maxAge} seconds`],
+];
+
 const wasm = Object.fromEntries(
   await Promise.all(
     Object.keys(deployments.wasm).map(async (name) => {
@@ -85,14 +128,25 @@ for (const name of ["mainnet", "sepolia"] as const) {
   check(`${name}: registry trusts this porthole`, trusted, porthole);
   const accounts = codec.bytesN(32).decode(await settingOf(registry, "Account"));
   check(`${name}: registry opens these accounts`, toHex(accounts).slice(2), wasm.porthole_safe_account!);
-  const config = codec.config.decode(await read(ethereum, "config"));
-  const expected = contractConfig(networks[name]);
-  check(`${name}: chain`, String(config.chainId), String(expected.chainId));
-  check(`${name}: genesis`, toHex(config.genesisValidatorsRoot), toHex(expected.genesisValidatorsRoot));
-  // Whoever deployed the light client chose where it starts. It is on the real chain if a block it
-  // got to from there is Ethereum's.
+
+  const network = await scheduled(networks[name]);
+  const expected = settings(contractConfig(network));
+  settings(codec.config.decode(await read(ethereum, "config"))).forEach(([setting, found], index) =>
+    check(`${name}: ${setting}`, found, expected[index]![1]),
+  );
+  // The client learns between which epochs a fork began, first from its starting point.
+  codec.vec(boundary).decode(await settingOf(ethereum, "Bounds")).forEach(({ before, after }, index) => {
+    const { name: fork, epoch } = network.forks[index + 1]!;
+    const agrees = before <= epoch && epoch <= after;
+    check(`${name}: ${fork} begins`, agrees ? `epoch ${epoch}` : `epoch ${before} to ${after}`, `epoch ${epoch}`);
+  });
+  for (const period of codec.vec(codec.u64).decode(await read(ethereum, "committees"))) {
+    const [trusted, real] = await Promise.all([trustedCommittee(ethereum, period), realCommittee(network, period)]);
+    check(`${name}: validators of period ${period}`, toHex(trusted.keysRoot), toHex(real.keysRoot));
+    check(`${name}: sum of their keys`, short(trusted.aggregate), short(real.aggregate));
+  }
   const { number, hash } = codec.block.decode(await read(ethereum, "latest"));
-  const servers = networks[name].executionRpcs;
+  const servers = network.executionRpcs;
   const block = await rpcCall<{ hash: string }>(servers, "eth_getBlockByNumber", [`0x${number.toString(16)}`, false]);
   check(`${name}: block ${number}`, toHex(hash), block.hash);
 }

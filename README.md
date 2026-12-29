@@ -1,4 +1,4 @@
-# Hublot
+# Porthole
 
 **A Stellar contract that runs real Ethereum code on proven Ethereum state.**
 
@@ -8,7 +8,7 @@ Your Safe on Ethereum controls your account on Stellar, with no bridge, no oracl
 
 ## Status
 
-Work in progress for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) (December 2026). Nothing is deployed yet. This page will list the contract IDs, the transactions and the one command that runs the demo.
+Work in progress for [Stellar Hacks: Full Orbit](https://dorahacks.io/hackathon/stellar-hacks-full-orbit/detail) (December 2026). This page will list the contract IDs, the transactions and the one command that runs the demo.
 
 ## License
 

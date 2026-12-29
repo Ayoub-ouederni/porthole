@@ -9,8 +9,11 @@
     "node": ">=22.18"
   },
   "scripts": {
+    "start": "node scripts/serve.js",
     "demo": "node scripts/demo.ts",
     "verify": "node scripts/verify.ts",
+    "dev": "vite web",
+    "build": "vite build web",
     "check": "tsc -p .",
     "test": "node --test packages/kit/test/*.test.ts",
     "build:contracts": "scripts/build-contracts.sh",
@@ -30,6 +33,9 @@
     "preact": "11.3.0"
   },
   "devDependencies": {
+    "@fontsource-variable/sofia-sans": "6.0.0",
+    "@fontsource-variable/sofia-sans-extra-condensed": "6.0.0",
+    "@fontsource-variable/sometype-mono": "6.0.0",
     "@types/node": "26.6.12",
     "playwright": "1.66.1",
     "typescript": "7.1.2",

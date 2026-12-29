@@ -1,11 +1,16 @@
-import { useMemo, useState } from "preact/hooks";
+import { useEffect, useMemo, useRef, useState } from "preact/hooks";
 import { Ask } from "./ask.tsx";
+import { Build } from "./build.tsx";
 import { CALM, SharedContext, type Shared, type View } from "./context.ts";
 import { openLive, openRecorded } from "./demo.ts";
 import { Left } from "./left.tsx";
 import { Lies } from "./lies.tsx";
+import { OwnSafe } from "./own-safe.tsx";
 import { Pay } from "./pay.tsx";
 import { Stage } from "./stage.tsx";
+
+/** After this many milliseconds the page offers the recording. */
+const PATIENCE = 15_000;
 
 export function App() {
   const [demo, setDemo] = useState(openLive);
@@ -26,15 +31,28 @@ export function App() {
     setView(CALM);
     setDemo(openLive());
   };
-  const shared = useMemo<Shared>(
-    () => ({
+  // What was asked before a switch may still be answered after it. Only the current demo is shown.
+  const current = useRef(demo);
+  current.current = demo;
+  const shared = useMemo<Shared>(() => {
+    const change = (next: (before: View) => View) => current.current === demo && setView(next);
+    return {
       demo,
-      show: (change) => setView((before) => ({ ...before, ...change })),
-      settle: () => setView((before) => (before.busy ? { ...before, busy: false, headline: "", detail: "" } : before)),
+      show: (part) => change((before) => ({ ...before, ...part })),
+      settle: () => change((before) => (before.busy ? { ...before, busy: false, headline: "", detail: "" } : before)),
       useRecording,
-    }),
-    [demo],
-  );
+    };
+  }, [demo]);
+
+  const [isSlow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!view.busy || demo.recordedAt) return;
+    const timer = setTimeout(() => setSlow(true), PATIENCE);
+    return () => {
+      clearTimeout(timer);
+      setSlow(false);
+    };
+  }, [view.busy, demo]);
 
   return (
     <SharedContext.Provider value={shared}>
@@ -43,16 +61,20 @@ export function App() {
           Porthole
         </a>
         <p class={demo.recordedAt ? "mode recorded" : "mode live"} role="status">
-          {demo.recordedAt
-            ? `Recorded on ${demo.recordedAt.toLocaleString("en", { dateStyle: "long", timeStyle: "short" })}`
-            : "Live on Stellar's test network"}
+          <span>
+            {demo.recordedAt
+              ? `Recorded ${demo.recordedAt.toLocaleString("en", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`
+              : isSlow
+                ? "The public servers are slow right now"
+                : "Live on Stellar's test network"}
+          </span>
           <button type="button" class="quiet" disabled={loading} onClick={demo.recordedAt ? goLive : useRecording}>
             {demo.recordedAt ? "Go live" : loading ? "Opening…" : "Show the recording"}
           </button>
         </p>
       </header>
       <Stage view={view} />
-      <main id="top">
+      <main id="top" key={demo.recordedAt ? "recorded" : "live"}>
         <div class="intro">
           <h1>Your Safe on Ethereum can pay on Stellar</h1>
           <p>
@@ -64,6 +86,8 @@ export function App() {
         <Lies />
         <Pay />
         <Left />
+        <OwnSafe />
+        <Build />
       </main>
     </SharedContext.Provider>
   );

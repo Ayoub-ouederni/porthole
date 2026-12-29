@@ -1,0 +1,28 @@
+# Keeps the contracts on Stellar's test network usable, every day. The account that pays is made
+# for each run and gets free test coins, so there is no secret here.
+name: keep
+
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: keep
+
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run keep
+      - run: npm run verify

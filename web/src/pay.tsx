@@ -42,12 +42,7 @@ export function Pay() {
       setProposal(await demo.propose(payee.address, amount * XLM));
     });
   };
-  useEffect(() => {
-    setOutcomes([]);
-    setUsed(null);
-    setAccount(null);
-  }, [demo]);
-  useEffect(() => void prepare(), [demo, payee, amount]);
+  useEffect(() => void prepare(), [payee, amount]);
 
   const finish = async (title: string, failure: Failure | null, receipt: Receipt | null) => {
     setOutcomes((all) => [{ title, failure, receipt }, ...all]);
@@ -86,8 +81,11 @@ export function Pay() {
     });
   };
 
-  const toggle = (name: string) =>
+  const toggle = (name: string) => {
+    // Whoever signs will pay soon. If this fails, paying will say why.
+    demo.stellar.prepare().catch(() => {});
     setSigned((names) => (names.includes(name) ? names.filter((other) => other !== name) : [...names, name]));
+  };
 
   return (
     <section id="pay">
@@ -165,14 +163,16 @@ export function Pay() {
             </button>
           ))}
         </div>
-        <button type="button" class="main" disabled={task.busy || !proposal} onClick={send}>
-          {task.busy && proposal ? "Working…" : "Pay"}
-        </button>
-        {used && (
-          <button type="button" class="quiet" disabled={task.busy} onClick={again}>
-            Send the last approval again
+        <div class="buttons">
+          <button type="button" class="main" disabled={task.busy || !proposal} onClick={send}>
+            {task.busy && proposal ? "Working…" : "Pay"}
           </button>
-        )}
+          {used && (
+            <button type="button" class="quiet" disabled={task.busy} onClick={again}>
+              Send the last approval again
+            </button>
+          )}
+        </div>
       </div>
 
       {task.trouble && <Trouble error={task.trouble} retry={() => last.current()} />}

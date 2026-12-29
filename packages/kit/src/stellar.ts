@@ -72,6 +72,8 @@ export interface Stellar {
   /** Runs a call without changing anything. With `auth`, approvals are checked. */
   simulate(invocation: Invocation, auth?: xdr.SorobanAuthorizationEntry[]): Promise<Run>;
   send(invocation: Invocation, auth?: xdr.SorobanAuthorizationEntry[]): Promise<Receipt>;
+  /** Does what the first `send` would have to wait for. */
+  prepare(): Promise<void>;
 }
 
 export function hostFunction({ contract, method, args }: Invocation): xdr.HostFunction {
@@ -219,6 +221,10 @@ export class LiveStellar implements Stellar {
     return this.perform(callOperation(invocation, auth), { mode: auth ? "enforce" : "record" });
   }
 
+  async prepare(): Promise<void> {
+    await this.#inTurn(() => this.#payerAccount());
+  }
+
   /** Simulates an operation to learn what it costs, then sends it. */
   perform(
     operation: xdr.Operation,
@@ -311,13 +317,20 @@ export class LiveStellar implements Stellar {
   async #payerAccount(): Promise<Account> {
     if (!this.payer) throw new Error("sending needs an account that pays the fee");
     const address = this.payer.publicKey();
-    try {
-      return await this.#ask((server) => server.getAccount(address));
-    } catch (error) {
-      if (!this.#friendbot) throw error;
+    let number = await this.#sequence(this.payer);
+    if (number === null) {
       await this.fund(address);
-      return this.#ask((server) => server.getAccount(address));
+      number = await this.#sequence(this.payer);
     }
+    if (number === null) throw new Error(`the account ${address} does not exist`);
+    return new Account(address, String(number));
+  }
+
+  /** The number of the account's last transaction, or null if there is no account. */
+  async #sequence(owner: Keypair): Promise<bigint | null> {
+    const key = xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: owner.xdrAccountId() }));
+    const [entry] = await this.entries([key]);
+    return entry?.data.type === "account" ? entry.data.account.seqNum : null;
   }
 
   /** Asks the test network's Friendbot for 10,000 free XLM. */

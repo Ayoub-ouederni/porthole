@@ -11,8 +11,8 @@ export interface View {
   busy: boolean;
   headline: string;
   detail: string;
-  /** Which of the 512 validators signed the block. */
-  signers: Uint8Array | null;
+  /** Which of the 512 validators signed the block, or how many if that is all we know. */
+  signers: Uint8Array | number | null;
 }
 
 export const CALM: View = { scene: "sea", cover: "open", busy: false, headline: "", detail: "", signers: null };

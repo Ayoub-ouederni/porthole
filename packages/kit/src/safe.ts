@@ -41,6 +41,8 @@ export interface Proposal {
   typedData: TypedData;
   /** What each owner signs in the end: the Safe's wrapping of the hash above. */
   safeMessage: Uint8Array;
+  /** The same for wallets that sign for an owner without the Safe's app. */
+  safeMessageData: TypedData;
 }
 
 export interface TypedData {
@@ -152,6 +154,7 @@ export class SafeAccounts {
     // The contract wrote the text and computed the hash. Both must fit, or a wallet would show
     // something else than what the contract checks.
     if (!equal(hashTypedData(typedData), asked.hash)) throw new Error("the account computes another hash");
+    const wrapped = safeMessageData(chainId, safe, asked.hash);
     return {
       account,
       safe,
@@ -162,7 +165,8 @@ export class SafeAccounts {
       assets: named,
       request: asked,
       typedData,
-      safeMessage: hashTypedData(safeMessageData(chainId, safe, asked.hash)),
+      safeMessage: hashTypedData(wrapped),
+      safeMessageData: wrapped,
     };
   }
 
@@ -359,9 +363,21 @@ export function signWithKey(privateKey: Uint8Array, digest: Uint8Array): Signatu
   return { owner: ethereumAddress(privateKey), bytes };
 }
 
-export function ethereumAddress(privateKey: Uint8Array): Uint8Array {
-  const publicKey = secp256k1.getPublicKey(privateKey, false);
-  return keccak_256(publicKey.slice(1)).slice(12);
+const addressOf = (publicKey: Uint8Array): Uint8Array => keccak_256(publicKey.slice(1)).slice(12);
+
+export const ethereumAddress = (privateKey: Uint8Array): Uint8Array =>
+  addressOf(secp256k1.getPublicKey(privateKey, false));
+
+/** Finds out who made a signature. A wallet or an owner somewhere else gives only its 65 bytes. */
+export function readSignature(digest: Uint8Array, bytes: Uint8Array): Signature {
+  if (bytes.length !== 65) throw new Error("A signature has 65 bytes");
+  const recovery = (bytes[64]! + 256 - 27) % 256;
+  if (recovery > 1) throw new Error("This is not the signature of a wallet");
+  const recovered = secp256k1.recoverPublicKey(concat([Uint8Array.of(recovery), bytes.slice(0, 64)]), digest, {
+    prehash: false,
+  });
+  const publicKey = secp256k1.Point.fromBytes(recovered).toBytes(false);
+  return { owner: addressOf(publicKey), bytes };
 }
 
 /** The Safe wants the signatures in the order of the owners' addresses. */

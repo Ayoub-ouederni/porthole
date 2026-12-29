@@ -1,10 +1,12 @@
 /**
- * Requests to public endpoints, one after the other until one gives an answer that passes
- * `check`. Everything fetched is verified by the contract, so any endpoint will do; the checks
- * here only move on early from an endpoint that answers wrong.
+ * Requests to public endpoints, until one gives an answer that passes `check`. Everything fetched
+ * is verified by the contract, so any endpoint will do; the checks here only move on early from an
+ * endpoint that answers wrong.
  */
 
 const TIMEOUT_MS = 20_000;
+/** An endpoint that takes longer than this gets competition from the next one. */
+const PATIENCE_MS = 600;
 
 async function requestJson(url: string, init?: RequestInit): Promise<unknown> {
   const response = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -12,16 +14,35 @@ async function requestJson(url: string, init?: RequestInit): Promise<unknown> {
   return response.json();
 }
 
-export async function firstAnswer<T>(urls: string[], attempt: (url: string) => Promise<T>): Promise<T> {
-  const failures: string[] = [];
-  for (const url of urls) {
-    try {
-      return await attempt(url);
-    } catch (error) {
-      failures.push(`${new URL(url).host}: ${error instanceof Error ? error.message : String(error)}`);
-    }
-  }
-  throw new Error(`no endpoint gave a usable answer:\n  ${failures.join("\n  ")}`);
+/**
+ * The first answer. The next endpoint is asked as soon as one fails, and also when one is slow:
+ * public endpoints answer the same question in 50 ms or in 8 seconds.
+ */
+export function firstAnswer<T>(urls: string[], attempt: (url: string) => Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const failures: string[] = [];
+    let asked = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const askNext = () => {
+      clearTimeout(timer);
+      const url = urls[asked++];
+      if (url === undefined) return;
+      if (asked < urls.length) timer = setTimeout(askNext, PATIENCE_MS);
+      attempt(url).then(
+        (answer) => {
+          clearTimeout(timer);
+          asked = urls.length;
+          resolve(answer);
+        },
+        (error: unknown) => {
+          failures.push(`${new URL(url).host}: ${error instanceof Error ? error.message : String(error)}`);
+          if (failures.length < urls.length) askNext();
+          else reject(new Error(`no endpoint gave a usable answer:\n  ${failures.join("\n  ")}`));
+        },
+      );
+    };
+    askNext();
+  });
 }
 
 /** GET `path` from the first beacon API that answers and whose answer passes `check`. */

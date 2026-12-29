@@ -1,0 +1,20 @@
+[package]
+name = "fund-size"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Example: a Stellar contract that asks a token on Ethereum for its size"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+porthole-types = { workspace = true }
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+conformance = { path = "../../tools/conformance" }
+serde_json = "1"
+soroban-sdk = { workspace = true, features = ["testutils"] }

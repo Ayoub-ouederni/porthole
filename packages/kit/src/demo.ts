@@ -11,7 +11,7 @@ import { RecordedStellar, type Invoker, type Snapshot } from "./recorded.ts";
 import { SafeAccounts, signWithKey, transfer, type Proposal, type Signature } from "./safe.ts";
 import { LiveEthereum, RecordedEthereum, type EthereumRecording, type EthereumSource } from "./source.ts";
 import type { ServerAnswer } from "./state.ts";
-import { LiveStellar, type Run, type Stellar } from "./stellar.ts";
+import { LiveStellar, type Receipt, type Run, type Stellar } from "./stellar.ts";
 import type { Lie } from "./tamper.ts";
 import type { Answer, Call } from "./types.ts";
 
@@ -80,6 +80,8 @@ export class Demo {
   readonly payment: Payment | null;
   readonly portholes: Record<NetworkName, Porthole>;
   readonly accounts: SafeAccounts;
+  /** Accounts for Safes on Ethereum itself, not on its test network. */
+  readonly mainnetAccounts: SafeAccounts;
   constructor(
     stellar: Stellar,
     deployments: Deployments,
@@ -96,6 +98,7 @@ export class Demo {
       sepolia: new Porthole(stellar, sources.sepolia, sepolia),
     };
     this.accounts = new SafeAccounts(this.portholes.sepolia, sepolia.registry);
+    this.mainnetAccounts = new SafeAccounts(this.portholes.mainnet, mainnet.registry);
   }
 
   /** Asks the network. `payer` gets free test coins when it first pays a fee. */
@@ -169,6 +172,14 @@ export class Demo {
     const { value, failure } = await this.stellar.simulate({ contract: this.xlm, method: "balance", args });
     if (value?.type !== "scvI128") throw new Error(`no balance: ${failure?.detail}`);
     return (value.i128.hi << 64n) | value.i128.lo;
+  }
+
+  /** Sends some of the payer's free test coins. */
+  async give(to: string, amount: bigint): Promise<Receipt> {
+    if (!(this.stellar instanceof LiveStellar) || !this.stellar.payer) throw new Error("only a live demo has coins");
+    const receipt = await this.stellar.send(transfer(this.xlm, this.stellar.payer.publicKey(), to, amount));
+    if (receipt.failure) throw new Error(`the coins did not arrive: ${receipt.failure.detail}`);
+    return receipt;
   }
 
   /** Prepares a payment by the Safe's account. `amount` is in stroops. */

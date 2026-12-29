@@ -1,5 +1,5 @@
 /** Second step: evidence that was tampered with. */
-import { useEffect, useState } from "preact/hooks";
+import { useState } from "preact/hooks";
 import type { Tampered } from "../../packages/kit/src/demo.ts";
 import { toHex } from "../../packages/kit/src/bytes.ts";
 import { questions } from "../../packages/kit/src/questions.ts";
@@ -20,10 +20,6 @@ export function Lies() {
   const [told, setTold] = useState<Told | null>(null);
   const [chosen, setChosen] = useState<Lie | null>(null);
   const task = useTask();
-  useEffect(() => {
-    setTold(null);
-    setChosen(null);
-  }, [demo]);
 
   const tell = (lie: Lie) => {
     setChosen(lie);

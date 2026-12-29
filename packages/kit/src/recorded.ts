@@ -77,6 +77,8 @@ export class RecordedStellar implements Stellar {
     return { ...run, transaction: null, ledger: this.#snapshot.ledger.sequence, fee: 0n };
   }
 
+  async prepare(): Promise<void> {}
+
   async #run(
     invocation: Invocation,
     auth?: xdr.SorobanAuthorizationEntry[],

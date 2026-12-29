@@ -24,12 +24,24 @@ const FIRST_OWN: Question = {
   ],
 };
 
-function headline({ question, values, answer }: Asked): { headline: string; detail: string } {
-  const detail = `Ethereum block ${answer.block.toLocaleString("en")}`;
-  if (answer.outcome !== "Returned") return { headline: answer.outcome === "Reverted" ? "reverts" : "stops", detail };
-  if (!question.display) return { headline: values.length === 0 ? "returned" : formatValue(values[0]!), detail };
+/** The answer in full. */
+function answerText({ question, values, answer }: Asked): string {
+  if (answer.outcome !== "Returned") return answer.outcome === "Reverted" ? "It reverts" : "It stops";
+  if (!question.display) return values.length === 0 ? "It returns nothing" : formatValue(values[0]!);
   const { index, decimals, unit } = question.display;
-  return { headline: `${formatAmount(values[index] as bigint, decimals)} ${unit}`, detail };
+  return `${formatAmount(values[index] as bigint, decimals)} ${unit}`;
+}
+
+/** The answer as it fits in the glass. */
+function glassText(asked: Asked): { headline: string; detail: string } {
+  const block = `at Ethereum block ${asked.answer.block.toLocaleString("en")}`;
+  const { display } = asked.question;
+  if (!display || asked.answer.outcome !== "Returned") {
+    const text = answerText(asked);
+    return { headline: text.length > 24 ? `${text.slice(0, 22)}…` : text, detail: block };
+  }
+  const amount = formatAmount(asked.values[display.index] as bigint, display.decimals);
+  return { headline: amount.replace(/(\.\d\d)\d+$/, "$1"), detail: `${display.unit} ${block}` };
 }
 
 export function Ask() {
@@ -46,11 +58,11 @@ export function Ask() {
       show({ scene: "sea", cover: "open", busy: true, headline: "", detail: "Collecting the proof", signers: null });
       const result = await demo.ask(question);
       setAsked(result);
-      show({ busy: false, ...headline(result), signers: result.reply.participation });
+      show({ busy: false, ...glassText(result), signers: result.reply.participation ?? result.reply.signers });
     });
   };
   // The first answer is there without a click.
-  useEffect(() => void ask(questions[0]!), [demo]);
+  useEffect(() => void ask(questions[0]!), []);
 
   const isOwn = chosen.id === FIRST_OWN.id;
   return (
@@ -93,12 +105,11 @@ function Result({ asked }: { asked: Asked }) {
   const task = useTask();
   const record = () =>
     task.run(async () => setReceipt(await demo.portholes[question.network].record(asked.call, reply.evidence)));
-  const { headline: text } = headline(asked);
   return (
     <div class="result">
       <dl class="answers">
         <Fact name="The Stellar contract says">
-          <strong>{text}</strong>
+          <strong>{answerText(asked)}</strong>
         </Fact>
         <Fact name="An Ethereum server says">
           <strong class={server && !agrees ? "wrong" : undefined}>
@@ -159,6 +170,10 @@ function OwnQuestion(props: { question: Question; change(question: Question): vo
         ask();
       }}
     >
+      <p class="note">
+        Filled in for a start: how much USDC Uniswap pays for one ether, in millionths. Its code really makes the swap
+        and then takes it back.
+      </p>
       <label>
         Network
         <select

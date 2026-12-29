@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decodeResult, encodeCall, formatValue, parseFunction, parseValue, type AbiValue } from "../src/abi.ts";
 import { fromHex, toHex } from "../src/bytes.ts";
-import { formatAmount } from "../src/format.ts";
+import { formatAmount, parseAmount } from "../src/format.ts";
 
 /** The examples of Solidity's ABI specification, https://docs.soliditylang.org/en/latest/abi-spec.html#examples. */
 test("encodes the examples of the specification", () => {
@@ -60,4 +60,7 @@ test("writes amounts exactly", () => {
   assert.equal(formatAmount(-1234n, 0), "-1,234");
   assert.equal(formatAmount(0n, 6), "0");
   assert.equal(formatAmount(1000000100n, 6), "1,000.0001");
+  assert.equal(parseAmount("1.5", 3), 1500n);
+  assert.equal(parseAmount("25", 7), 25_0000000n);
+  for (const wrong of ["", "-1", "1e3", "1.23456789", ".5", "1,000"]) assert.throws(() => parseAmount(wrong, 7), /not an amount/);
 });

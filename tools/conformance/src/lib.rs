@@ -6,3 +6,4 @@
 
 pub mod host;
 pub mod json;
+pub mod recording;

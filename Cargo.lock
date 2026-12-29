@@ -1027,8 +1027,11 @@ name = "conformance"
 version = "0.1.0"
 dependencies = [
  "alloy-primitives",
+ "k256",
  "porthole-evm",
  "porthole-precompiles",
+ "porthole-safe-account",
+ "porthole-safe-registry",
  "porthole-types",
  "rayon",
  "revm",
@@ -2168,6 +2171,7 @@ dependencies = [
  "elliptic-curve",
  "once_cell",
  "sha2 0.10.9",
+ "signature 2.2.0",
 ]
 
 [[package]]

@@ -1,0 +1,17 @@
+[package]
+name = "porthole-safe-registry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "Opens the Stellar account of a Safe at an address everybody can compute"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["testutils"] }

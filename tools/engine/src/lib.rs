@@ -13,8 +13,8 @@ use soroban_env_host::e2e_invoke::{
 };
 use soroban_env_host::storage::{EntryWithLiveUntil, SnapshotSource};
 use soroban_env_host::xdr::{
-    AccountId, ConfigSettingEntry, ContractCostParams, HostFunction, LedgerEntry, LedgerKey, Limits, ReadXdr,
-    SorobanAuthorizationEntry, WriteXdr,
+    AccountId, ConfigSettingEntry, ContractCostParams, HostFunction, LedgerEntry, LedgerKey,
+    Limits, ReadXdr, SorobanAuthorizationEntry, WriteXdr,
 };
 use soroban_env_host::{HostError, LedgerInfo};
 use std::collections::BTreeMap;
@@ -169,7 +169,11 @@ fn run(request: &[u8]) -> Result<Response, Failure> {
         response.auth.push(encode(entry)?);
     }
     let footprint = &outcome.resources.footprint;
-    for key in footprint.read_only.iter().chain(footprint.read_write.iter()) {
+    for key in footprint
+        .read_only
+        .iter()
+        .chain(footprint.read_write.iter())
+    {
         response.footprint.push(encode(key)?);
     }
     for change in outcome.ledger_changes {
@@ -216,5 +220,7 @@ pub unsafe extern "C" fn simulate(request: *mut u8, length: usize) -> *mut u8 {
 /// `pointer` must come from [`simulate`], and `length` must include its four length bytes.
 #[no_mangle]
 pub unsafe extern "C" fn release(pointer: *mut u8, length: usize) {
-    drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(pointer, length)));
+    drop(Box::from_raw(std::ptr::slice_from_raw_parts_mut(
+        pointer, length,
+    )));
 }

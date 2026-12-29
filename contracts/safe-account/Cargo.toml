@@ -1,0 +1,18 @@
+[package]
+name = "porthole-safe-account"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "A Stellar account whose signature is the approval of a Safe on Ethereum"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+doctest = false
+
+[dependencies]
+porthole-types = { workspace = true }
+soroban-sdk = { workspace = true, features = ["alloc", "hazmat-address"] }
+
+[dev-dependencies]
+soroban-sdk = { workspace = true, features = ["alloc", "hazmat-address", "testutils"] }

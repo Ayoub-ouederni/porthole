@@ -16,3 +16,8 @@ serde_json = { version = "1", features = ["preserve_order"] }
 revm = { version = "43", default-features = false, features = ["std"] }
 sha2 = "0.10"
 soroban-sdk = { workspace = true, features = ["testutils"] }
+
+[dev-dependencies]
+k256 = { version = "0.13", features = ["ecdsa"] }
+porthole-safe-account = { path = "../../contracts/safe-account" }
+porthole-safe-registry = { path = "../../contracts/safe-registry" }

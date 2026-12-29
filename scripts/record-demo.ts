@@ -75,12 +75,11 @@ async function recordQuestions(): Promise<DemoRecording["ethereum"]["mainnet"]> 
   return { updates: updates!, calls };
 }
 
-/** Storage slots whose paths start with every possible first digit. */
+/** Storage slots whose paths start with every possible byte. The trie of a small Safe ends there. */
 function slotsEverywhere(): string[] {
   const found = new Map<number, string>();
-  for (let number = 0; found.size < 16; number++) {
-    const slot = keccak_256(Uint8Array.of(number));
-    found.set(keccak_256(slot)[0]! >> 4, toHex(slot));
+  for (let slot = keccak_256(new Uint8Array()); found.size < 256; slot = keccak_256(slot)) {
+    found.set(keccak_256(slot)[0]!, toHex(slot));
   }
   return [...found.values()];
 }

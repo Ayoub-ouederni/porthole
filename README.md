@@ -97,7 +97,7 @@ on Stellar. No contract has an owner or can be upgraded.
 
 | Transaction | |
 | --- | --- |
-| The Safe pays 25 XLM | [`9eabf449…`](https://stellar.expert/explorer/testnet/tx/9eabf449cbca3ff015a0613c8c3663757f8f734186133ff3c76ce3c594e8e33c) |
+| The Safe pays 25 XLM | [`826b636b…`](https://stellar.expert/explorer/testnet/tx/826b636bb2e10210e91f4d11a4494cdb676b2336291f3a5459ebb3f92a9e6d39) |
 | Uniswap's Quoter, which swaps and takes it back, says what one ether costs | [`e3160cbd…`](https://stellar.expert/explorer/testnet/tx/e3160cbd004d475b75e823722005e59a987a26f24e63ed18a0947b83670a71e0) |
 | The example contract asks for the size of BUIDL | [`d10ffbd8…`](https://stellar.expert/explorer/testnet/tx/d10ffbd82dc1ed50c95f8d569dfc1202daf70b29da4896bcb028da6e3499c3a9) |
 | Attempts to cheat, each refused with a name | [`docs/ATTACKS.md`](docs/ATTACKS.md) |
@@ -122,7 +122,7 @@ Asking is a simulation and free. In a transaction, all fees on the test network:
 
 | | XLM | of 400 M instructions |
 | --- | --- | --- |
-| A question, or a payment by a Safe | 0.004 to 0.021 | 10 to 70 M |
+| A question, or a payment by a Safe | 0.004 to 0.021 | 10 to 80 M |
 | Bringing a light client up to date after a day | 0.017 to 0.024 | |
 | Opening the account of a Safe | 0.005 | 2 M |
 

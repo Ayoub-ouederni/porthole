@@ -14,8 +14,8 @@ import type { View } from "./context.ts";
 
 export function Stage({ view }: { view: View }) {
   const { scene, cover, busy, headline, detail, signers } = view;
-  // `StateTooOld` is painted on the cover as words.
-  const words = headline.replace(/(?<=[a-z])(?=[A-Z])/g, " ").toLowerCase();
+  // `StateTooOld` is painted on the cover as words, `GS026` as it is.
+  const words = /[a-z]/.test(headline) ? headline.replace(/(?<=[a-z])(?=[A-Z])/g, " ").toLowerCase() : headline;
   const longest = Math.max(...words.split(" ").map((word) => word.length));
   return (
     <div class="stage">

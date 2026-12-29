@@ -10,17 +10,17 @@
  */
 import { writeFile } from "node:fs/promises";
 import { keccak_256 } from "@noble/hashes/sha3.js";
-import { encodeCall, parseFunction } from "../packages/kit/src/abi.ts";
+import { encodeCall, parseFunction, revertReason } from "../packages/kit/src/abi.ts";
 import { firstAnswer, rpcCall } from "../packages/kit/src/beacon/http.ts";
 import { fromHex, toHex } from "../packages/kit/src/bytes.ts";
 import { toJson } from "../packages/kit/src/json.ts";
 import { mainnet } from "../packages/kit/src/networks.ts";
 import { DEFAULT_GAS, Porthole, stateBlock } from "../packages/kit/src/porthole.ts";
-import { REMOVAL_MAX_AGE, type Removal, type Witness } from "../packages/kit/src/removal.ts";
+import { INVALID_OWNER, REMOVAL_MAX_AGE, type Removal, type Witness } from "../packages/kit/src/removal.ts";
 import * as codec from "../packages/kit/src/scval.ts";
 import { LiveEthereum } from "../packages/kit/src/source.ts";
 import { serverAnswer } from "../packages/kit/src/state.ts";
-import type { Call } from "../packages/kit/src/types.ts";
+import type { Answer, Call } from "../packages/kit/src/types.ts";
 import { newStellar, pause, readDeployments, root } from "./common.ts";
 import { takeSnapshot } from "./snapshot.ts";
 
@@ -116,6 +116,10 @@ async function witness(call: Call): Promise<Witness> {
   };
 }
 
+/** Not any refusal will do: a removal may also change how many signatures the Safe wants. */
+const refusesOwner = ({ outcome, data }: Pick<Answer, "outcome" | "data">) =>
+  outcome === "Reverted" && revertReason(data) === INVALID_OWNER;
+
 async function finalBlock(): Promise<bigint> {
   const updates = await porthole.source.updates(await porthole.clientState());
   const newest = updates.at(-1);
@@ -129,7 +133,7 @@ async function follow(event: Event, { safeTxHash, executed, call }: Candidate): 
   while ((await finalBlock()) < event.block) await pause(POLL_MS);
   const after = await witness(call);
   console.log(`after: ${after.answer.outcome} at block ${after.answer.block}, ${deployments.explorer}/tx/${after.transaction}`);
-  if (after.answer.outcome !== "Reverted") return false;
+  if (!refusesOwner(after.answer)) return false;
   const recording: Removal = { ...event, safeTxHash, executed, call, addresses: porthole.addresses, before, after };
   await writeFile(new URL("recordings/removal.json", root), JSON.stringify(toJson(recording)));
   return true;
@@ -154,7 +158,7 @@ for (let done = false; !done; ) {
           serverAnswer(mainnet, candidate.call, final),
           serverAnswer(mainnet, candidate.call, head),
         ]);
-        if (before.outcome !== "Returned" || now.outcome !== "Reverted") continue;
+        if (before.outcome !== "Returned" || !refusesOwner(now)) continue;
         done = await follow(removal, candidate);
         break;
       }

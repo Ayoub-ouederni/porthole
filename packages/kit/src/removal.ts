@@ -11,6 +11,8 @@ import type { Answer, Call } from "./types.ts";
 
 /** The answers were read from blocks that were at most this old. */
 export const REMOVAL_MAX_AGE = 60n * 60n;
+/** With this text the Safe refuses a signature of somebody who is not an owner. */
+export const INVALID_OWNER = "GS026";
 
 export interface Witness {
   answer: Answer;

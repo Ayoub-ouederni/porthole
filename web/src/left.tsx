@@ -48,6 +48,7 @@ function Story({ removal }: { removal: Removal }) {
         Asked was <code>checkSignatures</code> of the Safe, for{" "}
         {removal.executed === transaction ? "this very transaction" : "its earlier transaction"}{" "}
         <code title={removal.safeTxHash}>{short(removal.safeTxHash)}</code>, with the signatures it was executed with.
+        GS026 is the Safe's own code for "Invalid owner provided".
       </p>
     </>
   );

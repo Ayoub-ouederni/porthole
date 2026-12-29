@@ -1,0 +1,12 @@
+[package]
+name = "porthole-types"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Data formats and client interfaces shared by the Porthole contracts"
+
+[lib]
+doctest = false
+
+[dependencies]
+soroban-sdk = { workspace = true }

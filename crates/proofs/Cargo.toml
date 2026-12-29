@@ -1,0 +1,15 @@
+[package]
+name = "porthole-proofs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Reads RLP and proves presence or absence in Ethereum's Merkle-Patricia tries"
+
+[lib]
+doctest = false
+
+[dev-dependencies]
+alloy-primitives = "1"
+alloy-rlp = "0.3"
+alloy-trie = "0.9"
+rand = "0.9"

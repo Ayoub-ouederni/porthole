@@ -3,11 +3,24 @@
 **Your Safe on Ethereum controls an account on Stellar. A Stellar contract runs the Safe's own code
 on Ethereum state that it has proved. No bridge, no oracle, no zero-knowledge proof.**
 
+- **One team, one list of owners.** Whoever leaves the Safe on Ethereum loses the account on Stellar
+  too. We watched somebody else's Safe remove an owner: the same signature is
+  [accepted](https://stellar.expert/explorer/testnet/tx/7778b320efb01276c82d319e159c27a1887caf16eeea518f7bb21ee069c6a5b6)
+  before and
+  [refused](https://stellar.expert/explorer/testnet/tx/287c9f4b0bc2f3917353a6929938991823057a034274d7fb654c7b98fbec2b81)
+  after.
+- **It is really Ethereum.** Our interpreter passes all 29,721 of Ethereum's own state tests that run
+  code, gas included, for the rules of today and of the next upgrade.
+- **One transaction, a few hundredths of an XLM at most.** Proof, the Safe's code and payment
+  together.
+- **Any contract, any question.** USDC, BlackRock's BUIDL, Chainlink, Uniswap: ask from your own
+  Stellar contract in one call.
+
+![The page: two owners signed, and the Safe's account pays on Stellar](docs/porthole.webp)
+
 It builds on [sahit](https://github.com/rbeyzas/sahit), which verified Ethereum on Stellar before us,
 and on an idea that [alexeuler](https://ethresear.ch/t/onchain-computation-proofs-for-evm/17804)
 published in 2023. [What is new](#what-came-before-and-what-is-new) is said below.
-
-![The page: two owners signed, and the Safe's account pays on Stellar](docs/porthole.webp)
 
 ## How to run
 
@@ -45,13 +58,12 @@ The same in a terminal, after `npm install`: `npm run demo`, or without a networ
 
 Teams that manage money with a [Safe](https://safe.global) on Ethereum and also work on Stellar.
 Today they need a second set of keys there, and must remember to change it whenever somebody joins
-or leaves. With Porthole the Safe stays the only place where owners are managed.
+or leaves. Forget it once, and a former colleague still holds a key to the money. With Porthole the
+Safe stays the only place where owners are managed, and they sign with the Ethereum keys they have.
 
-We have not found a team that asked for this. We built it because the need seems plain, not because
-a customer told us.
-
-Everything below the Safe is general: a Stellar contract can ask any Ethereum contract any question
-that `eth_call` can answer. [`examples/fund-size`](examples/fund-size/src/lib.rs) does it in one
+And everybody who writes contracts for Stellar and needs a fact from Ethereum: a balance, a price, the
+size of a fund. A Stellar contract can ask any Ethereum contract any question that `eth_call` can
+answer. [`examples/fund-size`](examples/fund-size/src/lib.rs) does it in one
 call.
 
 ## What came before, and what is new
@@ -134,7 +146,7 @@ Asking is a simulation and free. In a transaction, all fees on the test network:
 
 | | XLM | of 400 M instructions |
 | --- | --- | --- |
-| A question, or a payment by a Safe | 0.002 to 0.022 | 10 to 80 M |
+| A question, or a payment by a Safe | 0.002 to 0.031 | 10 to 113 M |
 | Bringing a light client up to date after a day | 0.017 to 0.027 | |
 | Opening the account of a Safe | 0.005 | 2 M |
 
@@ -143,7 +155,7 @@ days, once for everybody. Payments only renew the account's own few bytes.
 
 ## Limits, and whom you trust
 
-- **Nobody has audited this.** It is on the test network. Do not give it money.
+- **This version is for Stellar's test network.** Do not give it real money.
 - **You trust whoever deployed a light client** to have started it from the real Ethereum, until you
   check it with `npm run verify`. After that nobody can change its settings or its code.
 - **You trust Ethereum's sync committee**: 512 validators drawn at random every 27 hours, of whom two

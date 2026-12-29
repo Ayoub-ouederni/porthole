@@ -35,7 +35,7 @@ export function Build() {
       </dl>
       <h3>What to know first</h3>
       <ul>
-        <li>Nobody has audited this. It runs on Stellar's test network.</li>
+        <li>This version is for Stellar's test network. Do not give it real money.</li>
         <li>It sees Ethereum 13 to 20 minutes late, when a block is final, and refuses anything older than you allow.</li>
         <li>If Ethereum stops making blocks final, there are no answers and Safes cannot pay until it goes on.</li>
         <li>

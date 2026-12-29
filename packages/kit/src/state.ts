@@ -73,7 +73,7 @@ export class ProofBuilder {
       accounts.set(name, slots);
     }
     const hashes = await Promise.all(
-      [...accounts].map(async ([address, slots]) => [address, await this.#addAccount(address, [...slots])] as const),
+      [...accounts].map(async ([address, slots]) => [address, await this.addAccount(address, [...slots])] as const),
     );
     await this.#addCodes(hashes.filter(([, hash]) => !equal(hash, NO_CODE)));
   }
@@ -82,7 +82,7 @@ export class ProofBuilder {
   async addMissing({ account, slot, hash }: Missing): Promise<void> {
     const address = toHex(account);
     const before = this.#nodes.size;
-    const codeHash = await this.#addAccount(address, slot ? [toHex(slot)] : []);
+    const codeHash = await this.addAccount(address, slot ? [toHex(slot)] : []);
     if (equal(codeHash, hash)) return this.#addCodes([[address, codeHash]]);
     if (this.#nodes.size === before) throw new Error(`no node has the data with hash ${toHex(hash)}`);
   }
@@ -96,7 +96,7 @@ export class ProofBuilder {
   }
 
   /** Adds the path to an account and to some of its slots. Returns the account's code hash. */
-  async #addAccount(address: string, slots: string[]): Promise<Uint8Array> {
+  async addAccount(address: string, slots: string[]): Promise<Uint8Array> {
     const proof = await rpcCall<RpcProof>(
       this.#network.executionRpcs,
       "eth_getProof",

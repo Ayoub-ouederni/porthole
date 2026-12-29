@@ -65,8 +65,12 @@ test("takes an approval once, and only for what was signed", async () => {
     demoSafe.owners.slice(0, 2).map((owner) => demo.sign(proposal, owner.privateKey));
   const small = await demo.propose(payees[0]!.address, AMOUNT);
   const large = await demo.propose(payees[0]!.address, 100n * AMOUNT);
-  const wrong = await demo.accounts.approve(large, sign(small));
-  assert.equal(wrong.run.failure?.name, "NotApproved");
+  // For the large payment, these are signatures of nobody in particular: another two every time.
+  for (let time = 0; time < 20; time++) {
+    const other = await demo.propose(payees[0]!.address, AMOUNT);
+    const wrong = await demo.accounts.approve(large, sign(other));
+    assert.equal(wrong.run.failure?.name, "NotApproved");
+  }
 
   const { entry } = await demo.accounts.approve(small, sign(small));
   assert.equal((await demo.accounts.send(small, entry)).failure, null);

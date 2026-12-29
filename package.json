@@ -22,6 +22,7 @@
     "keep": "node scripts/keep.ts",
     "compare": "node scripts/compare.ts",
     "attacks": "node scripts/attacks.ts",
+    "example": "node scripts/example.ts",
     "record:beacon": "node scripts/record-beacon.ts",
     "record:demo": "node scripts/record-demo.ts",
     "record:removal": "node scripts/record-removal.ts"

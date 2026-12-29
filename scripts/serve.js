@@ -7,6 +7,7 @@ import { createReadStream } from "node:fs";
 import { stat } from "node:fs/promises";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
+import { pipeline } from "node:stream/promises";
 import { fileURLToPath } from "node:url";
 
 const folder = fileURLToPath(new URL("../web/dist/", import.meta.url));
@@ -24,7 +25,11 @@ const types = {
   ".woff2": "font/woff2",
 };
 
-const server = createServer(async (request, response) => {
+/**
+ * @param {import("node:http").IncomingMessage} request
+ * @param {import("node:http").ServerResponse} response
+ */
+async function serve(request, response) {
   const { pathname } = new URL(request.url ?? "/", "http://localhost");
   const path = join(folder, normalize(decodeURIComponent(pathname)));
   const file = path.endsWith("/") ? `${path}index.html` : path;
@@ -47,12 +52,15 @@ const server = createServer(async (request, response) => {
     "Content-Length": end - start + 1,
     ...(range ? { "Content-Range": `bytes ${start}-${end}/${found.size}` } : {}),
   });
-  createReadStream(file, { start, end }).pipe(response);
-});
+  await pipeline(createReadStream(file, { start, end }), response);
+}
+
+// A browser that stops loading, or asks for nonsense, is no reason to stop.
+const server = createServer((request, response) => void serve(request, response).catch(() => response.destroy()));
 
 server.on("error", (error) => {
   const busy = /** @type {NodeJS.ErrnoException} */ (error).code === "EADDRINUSE";
-  console.error(busy ? `Port ${port} is taken. Try another one: PORT=4105 npm start` : error.message);
+  console.error(busy ? `Port ${port} is taken. Try another one: PORT=${port + 1} npm start` : error.message);
   process.exitCode = 1;
 });
 server.listen(port, "127.0.0.1", () => console.log(`Porthole is open at http://localhost:${port}`));

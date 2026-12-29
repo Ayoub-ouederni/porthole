@@ -9,3 +9,4 @@ for name in ethereum precompiles safe-account safe-registry; do
   stellar contract build --package "porthole-$name" --out-dir wasm
 done
 stellar contract build --package porthole --out-dir wasm
+stellar contract build --package fund-size --out-dir wasm/examples

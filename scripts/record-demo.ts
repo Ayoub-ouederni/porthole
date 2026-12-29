@@ -5,7 +5,9 @@
  *     npm run record:demo
  */
 import { writeFile } from "node:fs/promises";
+import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { xdr } from "@stellar/stellar-sdk";
+import { toHex } from "../packages/kit/src/bytes.ts";
 import { Demo, questionCall, type DemoRecording } from "../packages/kit/src/demo.ts";
 import { toJson } from "../packages/kit/src/json.ts";
 import { networks } from "../packages/kit/src/networks.ts";
@@ -73,6 +75,16 @@ async function recordQuestions(): Promise<DemoRecording["ethereum"]["mainnet"]> 
   return { updates: updates!, calls };
 }
 
+/** Storage slots whose paths start with every possible first digit. */
+function slotsEverywhere(): string[] {
+  const found = new Map<number, string>();
+  for (let number = 0; found.size < 16; number++) {
+    const slot = keccak_256(Uint8Array.of(number));
+    found.set(keccak_256(slot)[0]! >> 4, toHex(slot));
+  }
+  return [...found.values()];
+}
+
 async function recordSafe(): Promise<DemoRecording["ethereum"]["sepolia"]> {
   const { accounts, safe } = demo;
   const porthole = demo.portholes.sepolia;
@@ -89,6 +101,8 @@ async function recordSafe(): Promise<DemoRecording["ethereum"]["sepolia"]> {
     if (isEnough(signers) === (run.failure !== null)) throw new Error(`${signers.length} signers: ${run.failure?.detail}`);
     await accounts.approveWith(proposal, signatures, { ...evidence, proof: builder.proof() }, builder);
   }
+  // Signatures for something else seem to come from anybody. These prove that nobody is an owner.
+  await builder.addAccount(toHex(safe), slotsEverywhere());
   return { updates: evidence.updates, calls: [{ to: safe, data: null, proof: builder.proof(), answer: null }] };
 }
 

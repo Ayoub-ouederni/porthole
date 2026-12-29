@@ -104,7 +104,7 @@ code {
 .picture::after {
   content: "";
   position: absolute;
-  inset: 0 0 0 100%;
+  inset: 0 -100% 0 100%;
   background: inherit;
   transform: scaleX(-1);
 }
@@ -404,7 +404,7 @@ button:disabled {
   text-align: left;
 }
 
-.choices button:hover:enabled {
+.choices button:hover:enabled:not([aria-pressed="true"]) {
   background: var(--enamel-shade);
 }
 
@@ -696,12 +696,13 @@ h3 {
   color: var(--red-lead);
 }
 
-/* On a phone the porthole stays at the top and the text passes below it. */
-@media (max-width: 899px) {
+/* On an upright phone the porthole stays at the top and the text passes below it. */
+@media (max-width: 899px) and (max-aspect-ratio: 1) {
   :root {
-    --picture: 156vw;
-    --shift: -2.2vw;
-    --stage: 88vw;
+    --stage: min(88vw, 56svh);
+    --picture: calc(var(--stage) * 1.773);
+    /* The middle of the glass is at a third of the picture. */
+    --shift: min(0px, 50vw - var(--picture) * 0.3345);
   }
 
   header {

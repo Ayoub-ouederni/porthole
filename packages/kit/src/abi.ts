@@ -79,6 +79,7 @@ class TypeParser {
     for (let suffix; (suffix = /^\[(\d*)\]/.exec(this.#text.slice(this.position))); ) {
       this.position += suffix[0].length;
       const length = suffix[1] ? Number(suffix[1]) : null;
+      if (length === 0) throw new Error(`${type.name}[0] has no room for anything`);
       type = { kind: "array", item: type, length, name: type.name + suffix[0] };
     }
     return type;
@@ -196,7 +197,12 @@ export function decodeResult(fn: AbiFunction, data: Uint8Array): AbiValue[] {
 /** The text of `require(condition, "text")`, if a revert came with one. */
 export function revertReason(data: Uint8Array): string | null {
   if (!toHex(data).startsWith("0x08c379a0")) return null;
-  return decodeResult(parseFunction("Error()(string)"), data.slice(4))[0] as string;
+  try {
+    return decodeResult(parseFunction("Error()(string)"), data.slice(4))[0] as string;
+  } catch {
+    // Any contract can begin like this and go on as it likes.
+    return null;
+  }
 }
 
 function slice(data: Uint8Array, start: number, length: number): Uint8Array {
@@ -221,18 +227,37 @@ function decodeTuple(types: Type[], data: Uint8Array, start: number): AbiValue[]
   });
 }
 
+/** Part of a word whose other bytes have to be zero. */
+function readBytes(type: Type, data: Uint8Array, start: number, from: number, to: number): Uint8Array {
+  const word = slice(data, start, 32);
+  if (word.some((byte, index) => byte !== 0 && (index < from || index >= to))) throw notA(type);
+  return word.slice(from, to);
+}
+
+const notA = (type: Type): Error => new Error(`the answer is not of type ${type.name}`);
+
+/** As strict as Solidity: what no contract would write for this type was meant as another one. */
 function decode(type: Type, data: Uint8Array, start: number): AbiValue {
   switch (type.kind) {
-    case "uint":
-      return readWord(data, start);
-    case "int":
-      return BigInt.asIntN(256, readWord(data, start));
-    case "bool":
-      return readWord(data, start) !== 0n;
+    case "uint": {
+      const value = readWord(data, start);
+      if (BigInt.asUintN(type.bits, value) !== value) throw notA(type);
+      return value;
+    }
+    case "int": {
+      const value = BigInt.asIntN(256, readWord(data, start));
+      if (BigInt.asIntN(type.bits, value) !== value) throw notA(type);
+      return value;
+    }
+    case "bool": {
+      const value = readWord(data, start);
+      if (value > 1n) throw notA(type);
+      return value === 1n;
+    }
     case "address":
-      return slice(data, start + 12, 20);
+      return readBytes(type, data, start, 12, 32);
     case "fixedBytes":
-      return slice(data, start, type.length);
+      return readBytes(type, data, start, 0, type.length);
     case "bytes":
       return slice(data, start + 32, readSize(data, start));
     case "string":
@@ -240,6 +265,7 @@ function decode(type: Type, data: Uint8Array, start: number): AbiValue {
     case "array": {
       const length = type.length ?? readSize(data, start);
       const first = type.length === null ? start + 32 : start;
+      if (first + length * headSize(type.item) > data.length) throw new Error("the answer is shorter than its type");
       return decodeTuple(new Array<Type>(length).fill(type.item), data, first);
     }
     case "tuple":

@@ -66,6 +66,7 @@ export const explanations: Record<string, string> = {
   OtherAccount: "This payment is not from the account of this Safe.",
   NotAPayment: "This is not a payment in XLM.",
   TooLateToSign: "An approval is good for one hour, and this one is older. Prepare the payment again.",
+  GoodForTooLong: "An approval is good for one hour, but this one would be good for longer. Do not sign it.",
   BrokenLink: "A part of this link is missing or was changed.",
   ServersBehind: "Ethereum's servers are behind the light client on Stellar. Ask again in a minute.",
   AnswersDiffer: "The contract's code gives another answer here than the Stellar server said.",

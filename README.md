@@ -71,7 +71,7 @@ To have it in another project, run this there:
 | Tool | What it does |
 | --- | --- |
 | `ask_ethereum` | Asks any contract on Ethereum. Porthole answers on Stellar, then the same contract answers again on your computer. Gives the answer, the block and a file with the proof |
-| `check_proof` | Lets the contract answer again from such a file alone. Can falsify the proof first, in seven ways, and says how each lie is refused |
+| `check_proof` | Lets the contract answer again from such a file, and compares its validators with those that Ethereum's servers name. Can falsify the proof first, in seven ways, and says how each lie is refused |
 | `write_stellar_contract` | Writes a Stellar contract that asks your question, and compiles it if Rust and the Stellar CLI are installed. If not, it says that nobody compiled it |
 | `safe_account` | The Stellar address of a Safe, its balance, and its owners and threshold with proof |
 | `prepare_safe_payment` | What the owners sign for a payment, and a link to the page where they sign and send it |
@@ -226,6 +226,8 @@ days, once for everybody. Payments only renew the account's own few bytes.
   not possible.
 - **What it cannot do it refuses**, by name. It never guesses. The limits are those of a Stellar
   transaction: 400 M instructions, 40 MB of memory, 129 KB of data.
+- **The types of an answer come from whoever asks.** A contract returns only bytes. Bytes that a type
+  does not allow are refused, but a number that is read as another kind of number is not noticed.
 - **As in `eth_call`, a question pays nothing**: `GASPRICE` and `BASEFEE` are zero.
 - **Signatures with a high `s`** are brought to the low form before Stellar's function sees them,
   because Ethereum's `ecrecover` accepts both.

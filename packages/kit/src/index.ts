@@ -28,7 +28,10 @@ export const openSafeAccounts = (network: Network["name"], stellar?: Stellar): S
 export const ask = async (question: PlainQuestion, stellar?: Stellar): Promise<Proven> =>
   prove(openPorthole(question.network, stellar), await (engine ??= loadEngine()), deployments, question);
 
-/** Lets the contracts answer again from a proof alone. Throws a `Refusal` if something in it was changed. */
+/**
+ * Lets the contracts answer again from a proof alone. Throws a `Refusal` if something in it was
+ * changed. Only `compareValidators` can say whether those who signed are Ethereum's validators.
+ */
 export const check = async (proof: ProofFile): Promise<Proven> => recheck(proof, await (engine ??= loadEngine()), deployments);
 
 /** The arguments `updates`, `block` and `proof` of a contract that calls Porthole. */

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decodeResult, encodeCall, formatValue, parseFunction, parseValue, readAddress, type AbiValue } from "../src/abi.ts";
+import { decodeResult, encodeCall, formatValue, parseFunction, parseValue, readAddress, revertReason, type AbiValue } from "../src/abi.ts";
 import { fromHex, toHex } from "../src/bytes.ts";
 import { formatAmount, parseAmount } from "../src/format.ts";
 
@@ -55,6 +55,28 @@ test("says what is wrong with a question or an answer", () => {
   assert.throws(() => readAddress(address.replace("3606", "3607")), /has a typo/);
   assert.throws(() => decodeResult(parseFunction("f()(uint256)"), new Uint8Array(31)), /shorter than its type/);
   assert.throws(() => decodeResult(parseFunction("f()(uint256[])"), new Uint8Array(64).fill(255)), /shorter than its type/);
+  // Would take the memory of the whole computer if somebody made room first.
+  assert.throws(() => decodeResult(parseFunction("f()(uint256[4000000000])"), new Uint8Array(64)), /shorter than its type/);
+  assert.throws(() => decodeResult(parseFunction("f()(string[4000000000])"), new Uint8Array(64)), /shorter than its type/);
+  assert.throws(() => parseFunction("f()(uint256[0])"), /no room/);
+});
+
+test("does not read a number as something else", () => {
+  const read = (type: string, word: string) => decodeResult(parseFunction(`f()(${type})`), fromHex(`0x${word}`))[0];
+  const small = "906ee92809ad".padStart(64, "0");
+  const large = "f".repeat(64);
+  assert.equal(read("uint48", small), 0x906ee92809adn);
+  assert.equal(read("int8", large), -1n);
+  assert.equal(read("bool", "1".padStart(64, "0")), true);
+  for (const type of ["bool", "bytes4", "bytes31", "uint8", "uint40", "int48"]) assert.throws(() => read(type, small), /not of type/, type);
+  for (const type of ["bool", "address", "uint248"]) assert.throws(() => read(type, large), /not of type/, type);
+});
+
+test("shows a reason only if there is one", () => {
+  const error = (rest: string) => fromHex(`0x08c379a0${rest}`);
+  assert.equal(revertReason(error(["20", "2"].map((word) => word.padStart(64, "0")).join("") + "6e6f".padEnd(64, "0"))), "no");
+  assert.equal(revertReason(error("ff".repeat(40))), null);
+  assert.equal(revertReason(new Uint8Array()), null);
 });
 
 test("writes amounts exactly", () => {

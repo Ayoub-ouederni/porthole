@@ -56,7 +56,8 @@ const proof = readProof(text);
 const { values } = await check(proof);
 console.log(`One ether cost ${Number(values[1]) / 1e8} dollars`);
 
-// This does: are the validators in the proof those that Ethereum's servers name?
+// This does: are the validators in the proof those that Ethereum's servers name? Always look before
+// you rely on a proof from somebody else, who could have invented validators and signed for them.
 console.log(await compareValidators(proof));
 ```
 

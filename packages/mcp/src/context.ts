@@ -48,6 +48,12 @@ export class Context {
     return new Context(Demo.on(new LiveStellar(deployments), deployments), engine, env);
   }
 
+  /** What the user has to know if nothing here is live. */
+  get recorded(): string | null {
+    const at = this.demo.recordedAt;
+    return at && `Recorded, not live: both networks as they were on ${at.toISOString()}.`;
+  }
+
   accounts(network: NetworkName): SafeAccounts {
     return network === "mainnet" ? this.demo.mainnetAccounts : this.demo.accounts;
   }

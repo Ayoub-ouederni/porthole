@@ -33,7 +33,7 @@ export async function ask(context: Context, question: PlainQuestion, amount?: Am
       about(validators),
       !fits(proven) && "The contract returned more than these types take up. Check the return types: the values may mean something else.",
       path ? "check_proof checks the file again, without trusting this answer." : "The proof could not be saved in this folder.",
-      recordedAt && `Recorded, not live: both networks as they were on ${recordedAt.toISOString()}.`,
+      context.recorded,
     ],
     {
       ...facts(proven, validators),
@@ -61,7 +61,9 @@ export async function check(context: Context, path: string, lie?: string): Promi
   }
   return result(
     [
-      "The proof holds: Porthole's contract, run on this computer, gives the answer in the file.",
+      validators === "confirmed"
+        ? "The proof holds: Porthole's contract, run on this computer, gives the answer in the file."
+        : "Porthole's contract, run on this computer, gives the answer in the file. Who signed is not known yet, see below.",
       `Question: ${short(question)}`,
       `Answer: ${short(answerText(proven.answer, proven.values))}`,
       stateOf(proven),
@@ -69,8 +71,12 @@ export async function check(context: Context, path: string, lie?: string): Promi
         refused_as ? `- ${what}: refused as ${refused_as}. ${reason}` : `- ${what}: no effect, the answer stays the true one.`,
       ),
     ],
-    [about(validators), told.length > 0 && "The evidence was falsified in memory. The file is unchanged and still holds."],
-    { ...facts(proven, validators), holds: true, question, falsified: reactions },
+    [
+      about(validators),
+      validators !== "confirmed" && "Somebody could have invented validators and signed for them. Before you rely on this file, check it again with a connection to the internet.",
+      told.length > 0 && "The evidence was falsified in memory. The file is unchanged.",
+    ],
+    { ...facts(proven, validators), holds: validators === "confirmed", question, falsified: reactions },
   );
 }
 

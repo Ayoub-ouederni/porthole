@@ -30,7 +30,10 @@ const network = z
   .describe("The Ethereum network: mainnet is Ethereum itself, sepolia its test network");
 const functionText = z
   .string()
-  .describe("The function with its argument types and its return types, like balanceOf(address)(uint256) or totalSupply()(uint256)");
+  .describe(
+    "The function with its argument types and its return types, like balanceOf(address)(uint256) or totalSupply()(uint256). " +
+      "The contract returns only bytes, so take the types from its source or its documentation: with others, the bytes can mean something else",
+  );
 const safe = z.string().describe("Address of the Safe on Ethereum, 0x and 40 digits");
 
 const answer = {
@@ -117,7 +120,7 @@ function createServer(): McpServer {
       outputSchema: z.object({
         notes,
         ...answer,
-        holds: z.boolean(),
+        holds: z.boolean().describe("False if no server could confirm that Ethereum's validators signed this"),
         question: z.string(),
         falsified: z.array(
           z.object({

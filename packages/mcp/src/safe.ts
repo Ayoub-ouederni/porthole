@@ -84,6 +84,7 @@ export async function safeAccount(context: Context, name: SafeName): Promise<Res
       `Page of this Safe: ${page}`,
     ],
     [
+      context.recorded,
       !isOpen && "The account is not open yet. It can be paid already. Before it can pay, somebody has to open it, which the page does.",
       howToOpen(context),
     ],
@@ -115,6 +116,7 @@ export async function preparePayment(context: Context, name: SafeName, to: strin
       `For a wallet elsewhere, eth_signTypedData_v4 takes: ${JSON.stringify(safeMessageData)}`,
     ],
     [
+      context.recorded && `${context.recorded} So this payment is only an example. It cannot be sent.`,
       "Prepared, not signed and not sent. This connector has no key and cannot do either.",
       "The owners open the page, sign with their wallets and send the payment. The page also gives a link for the next owner, with the signatures so far.",
       howToOpen(context),

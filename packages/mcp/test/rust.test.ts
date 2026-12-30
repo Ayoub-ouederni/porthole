@@ -172,6 +172,47 @@ test("texts, lists and groups", () =>
 
 test("empty texts and lists", () => comesBack("bytes,string,uint256[]", ["0x", "", "[]"], "written"));
 
+/** Runs `text` with parameters and gives the answer, or null if the contract fails. */
+async function asked(text: string, args: string[], calls: string[][], contract = ASKED): Promise<unknown[]> {
+  const written = writeContract({ ...wish(text, args), contract });
+  formatted(written);
+  const stellar = stage(await build(written));
+  const types = new Map(parseFunction(text).inputs.map((type, index) => [args[index]!, type]));
+  const answers = [];
+  for (const values of calls) {
+    const parameters = [...types.values()].map((type, index) => toStellar(type, parseValue(type, values[index]!)));
+    const run = await stellar.simulate({ contract: generated, method: written.name, args: [...parameters, ...noEvidence] });
+    answers.push(run.value && plain(scValToNative(run.value)));
+  }
+  return answers;
+}
+
+test("answers around the width at which rustfmt breaks a line", () => {
+  const types = ["bool", "address", "uint8", "uint256", "bytes4"];
+  for (let first = 0; first < types.length; first++) {
+    for (let count = 2; count <= 5; count++) {
+      const list = Array.from({ length: count }, (_, index) => types[(first + index) % types.length]).join();
+      formatted(writeContract(wish(`f()(${list})`, [])));
+    }
+  }
+});
+
+test("a parameter that is used more than once", async () => {
+  const both = await asked("echo(address,bytes4,address,bytes4)(address,bytes4,address,bytes4)", ["$who", "$what", "$who", "$what"], [[OWNER, "0x01020304"]], "$who");
+  assert.deepEqual(both, [[OWNER.toLowerCase(), "0x01020304", OWNER.toLowerCase(), "0x01020304"]]);
+});
+
+test("fails on a value that its type does not allow", async () => {
+  const [address, selector] = [String(2n ** 160n - 1n), String(0x01020304n << 224n)];
+  const answers = await asked("echo(uint256,uint256,uint256)(bool,address,bytes4)", ["$a", "$b", "$c"], [
+    ["1", address, selector],
+    ["2", address, selector],
+    ["1", String(2n ** 160n), selector],
+    ["1", address, String(BigInt(selector) + 1n)],
+  ]);
+  assert.deepEqual(answers, [[true, `0x${"ff".repeat(20)}`, "0x01020304"], null, null, null]);
+});
+
 test("one value alone", () => comesBack("address[]", [`[${OWNER}]`], "written"));
 
 test("what has no counterpart comes back as bytes", () => comesBack("string[],uint256", ['["a","bc"]', "5"], "written", false));
@@ -201,6 +242,8 @@ test("says what is wrong with a request", () => {
   refuses("BadQuestion", { contract: "USDC" });
   refuses("BadName", { args: ["$proof"] });
   refuses("BadName", { args: ["$Holder"] });
+  // The code would call the parameter instead of its own function.
+  refuses("BadName", { function: "ownerOf(address)(address)", args: ["$address"] });
   refuses("BadName", { name: "x\"; evil" });
   refuses("UnsupportedParameter", { function: "f(uint256[])(uint256)", args: ["$many"] });
 });

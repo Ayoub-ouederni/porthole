@@ -70,6 +70,10 @@ interface Approval {
 
 /** One hour of ledgers. The owners need time, and Stellar forgets the number afterwards. */
 const LIFETIME = 720;
+/** How far one Stellar server may be behind another, in ledgers. */
+const LAG = 24;
+/** Stellar counts XLM and other classic assets in 64 bits. */
+const MOST = 2n ** 63n - 1n;
 
 const text = new TextEncoder();
 const keccakText = (value: string) => keccak_256(text.encode(value));
@@ -155,7 +159,9 @@ export class SafeAccounts {
     const { function: fn, subInvocations } = entry.rootInvocation;
     if (approval?.account !== account) throw new Refusal("OtherAccount");
     if (fn.type !== "sorobanAuthorizedFunctionTypeContractFn" || subInvocations.length > 0) throw new Refusal("NotAPayment");
-    if (approval.expires <= (await this.#stellar.now()).sequence) throw new Refusal("TooLateToSign");
+    const { sequence } = await this.#stellar.now();
+    if (approval.expires <= sequence) throw new Refusal("TooLateToSign");
+    if (approval.expires > sequence + LIFETIME + LAG) throw new Refusal("GoodForTooLong");
     const { contractAddress, functionName, args } = fn.contractFn;
     const contract = Address.fromScAddress(contractAddress).toString();
     const invocation = { contract, method: functionName.toString(), args };
@@ -279,6 +285,7 @@ const nothingMore: GrowingProof = {
 
 /** A payment in any Stellar asset. */
 export function transfer(token: string, from: string, to: string, amount: bigint): Invocation {
+  if (amount > MOST) throw new Refusal("AmountTooLarge");
   const parts = new xdr.Int128Parts({ hi: amount >> 64n, lo: amount & ((1n << 64n) - 1n) });
   return {
     contract: token,

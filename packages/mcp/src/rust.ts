@@ -79,6 +79,8 @@ function write(wish: ContractWish): Written {
   const { returns, value, isDecoded } = outputOf(fn.outputs);
 
   const helpers = helpersFor(value);
+  const hidden = parameters.find((parameter) => helpers.some((helper) => helper.name === parameter.name));
+  if (hidden) throw new Refusal("BadName", `"${hidden.name}" cannot be the name of a parameter here`);
   const body = [
     ...inputLines(input),
     "let question = Call {",
@@ -126,7 +128,7 @@ ${signature(name, all, returns)}
 ${body.map((line) => (line ? `        ${line}` : line)).join("\n")}
     }
 }
-${helpers.map((helper) => `\n${helper}\n`).join("")}`;
+${helpers.map((helper) => `\n${helper.code}\n`).join("")}`;
   const crate = name.replace(/_+$/, "").replaceAll("_", "-");
   return {
     crate,
@@ -281,9 +283,9 @@ function argument(type: Type, name: string): { rust: string; value: string; befo
     case "bool":
       return whole(`U256::from_u32(&env, ${name}.into()).to_be_bytes()`);
     case "address":
-      return { rust: "BytesN<20>", value: `${name}.into()`, before: 12, after: 0 };
+      return { rust: "BytesN<20>", value: `${name}.clone().into()`, before: 12, after: 0 };
     case "fixedBytes":
-      return { rust: rust!, value: `${name}.into()`, before: 0, after: 32 - type.length };
+      return { rust: rust!, value: `${name}.clone().into()`, before: 0, after: 32 - type.length };
     default:
       throw new Refusal("UnsupportedParameter", `$${name} is of type ${type.name}, and only single values can be parameters. Write its value instead`);
   }
@@ -358,7 +360,10 @@ function outputOf(types: Type[]): { returns: string; value: string; isDecoded: b
     return value;
   });
   if (values.length === 1) return { returns: rust[0]!, value: values[0]!, isDecoded: true };
-  return { returns: `(${rust.join(", ")})`, value: `(\n${values.map((value) => `    ${indent(value)},\n`).join("")})`, isDecoded: true };
+  const line = values.join(", ");
+  const isShort = line.length <= GROUP && !line.includes("\n");
+  const value = isShort ? `(${line})` : `(\n${values.map((value) => `    ${indent(value)},\n`).join("")})`;
+  return { returns: `(${rust.join(", ")})`, value, isDecoded: true };
 }
 
 /** The expression that reads a value at `at`, a position in `data`. */
@@ -407,14 +412,29 @@ function reader(type: Type): string {
   }
 }
 
-/** Every function that the code may need, with those that it needs itself. */
-const HELPERS: { name: string; needs: string[]; code: string }[] = [
+interface Helper {
+  name: string;
+  /** Those that it calls. They stand before it. */
+  needs: string[];
+  code: string;
+}
+
+/** Every function that the code may need. Like the kit, they fail on what the type does not allow. */
+const HELPERS: Helper[] = [
   {
     name: "word",
     needs: [],
     code: `/// 32 bytes of an answer. Fails if it is shorter.
 fn word(data: &Bytes, at: u32) -> Bytes {
     data.slice(at..at + 32)
+}`,
+  },
+  {
+    name: "empty",
+    needs: [],
+    code: `/// Fails if there is something where the type leaves nothing but zeros.
+fn empty(rest: Bytes) {
+    assert!(rest.iter().all(|byte| byte == 0));
 }`,
   },
   {
@@ -452,22 +472,29 @@ fn int<T: TryFrom<i128>>(data: &Bytes, at: u32) -> T {
   {
     name: "flag",
     needs: ["uint"],
-    code: `fn flag(data: &Bytes, at: u32) -> bool {
-    uint::<u32>(data, at) != 0
+    code: `/// Fails if it is neither 0 nor 1.
+fn flag(data: &Bytes, at: u32) -> bool {
+    let number: u32 = uint(data, at);
+    assert!(number < 2);
+    number == 1
 }`,
   },
   {
     name: "address",
-    needs: ["word"],
+    needs: ["word", "empty"],
     code: `fn address(data: &Bytes, at: u32) -> BytesN<20> {
-    word(data, at).slice(12..).try_into().unwrap()
+    let word = word(data, at);
+    empty(word.slice(..12));
+    word.slice(12..).try_into().unwrap()
 }`,
   },
   {
     name: "fixed",
-    needs: ["word"],
+    needs: ["word", "empty"],
     code: `fn fixed<const N: usize>(data: &Bytes, at: u32) -> BytesN<N> {
-    word(data, at).slice(..N as u32).try_into().unwrap()
+    let word = word(data, at);
+    empty(word.slice(N as u32..));
+    word.slice(..N as u32).try_into().unwrap()
 }`,
   },
   {
@@ -487,17 +514,6 @@ fn content(data: &Bytes, at: u32) -> Bytes {
 }`,
   },
   {
-    name: "list",
-    needs: ["items", "uint"],
-    code: `/// Items with their number in front.
-fn list<T>(data: &Bytes, at: u32, size: u32, read: fn(&Bytes, u32) -> T) -> Vec<T>
-where
-    T: IntoVal<Env, Val> + TryFromVal<Env, Val>,
-{
-    items(data, at + 32, uint(data, at), size, read)
-}`,
-  },
-  {
     name: "items",
     needs: [],
     code: `/// Items of \`size\` bytes each.
@@ -512,11 +528,21 @@ where
     all
 }`,
   },
+  {
+    name: "list",
+    needs: ["items", "uint"],
+    code: `/// Items with their number in front.
+fn list<T>(data: &Bytes, at: u32, size: u32, read: fn(&Bytes, u32) -> T) -> Vec<T>
+where
+    T: IntoVal<Env, Val> + TryFromVal<Env, Val>,
+{
+    items(data, at + 32, uint(data, at), size, read)
+}`,
+  },
 ];
 
-function helpersFor(code: string): string[] {
+function helpersFor(code: string): Helper[] {
   const wanted = new Set(HELPERS.filter(({ name }) => new RegExp(`\\b${name}\\b`).test(code)).map(({ name }) => name));
   for (const { name, needs } of HELPERS.toReversed()) if (wanted.has(name)) needs.forEach((need) => wanted.add(need));
-  for (const { name, needs } of HELPERS.toReversed()) if (wanted.has(name)) needs.forEach((need) => wanted.add(need));
-  return HELPERS.filter(({ name }) => wanted.has(name)).map((helper) => helper.code);
+  return HELPERS.filter(({ name }) => wanted.has(name));
 }

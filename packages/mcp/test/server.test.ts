@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { questions } from "../../kit/src/questions.ts";
+import { demoSafe, payees, questions } from "../../kit/src/questions.ts";
 import { lies } from "../../kit/src/tamper.ts";
 import { connect, eras } from "./client.ts";
 
@@ -51,7 +51,9 @@ for (const era of eras) {
 
     const checked = await porthole.call("check_proof", { file: data.proof_file, falsify: "all" });
     assert.ok(!checked.isError, checked.text);
-    assert.equal(checked.data.holds, true);
+    // The recording is enough for the contract. Who the validators are, only Ethereum's servers know.
+    assert.equal(checked.data.holds, checked.data.validators === "confirmed");
+    assert.equal(checked.text.startsWith("The proof holds"), checked.data.holds);
     assert.deepEqual(checked.data.values, data.values);
     assert.deepEqual(checked.data.falsified.map(({ refused_as }: { refused_as: string }) => refused_as), lies.map(({ refusals }) => refusals[0]));
 
@@ -68,6 +70,16 @@ for (const era of eras) {
     assert.equal(answers[1]!.data.amount, "1,544.94514858");
   });
 
+  test(`${era}: says that a Safe is recorded, not live`, async () => {
+    const safe = { safe: demoSafe.address, network: "sepolia" };
+    for (const [tool, more] of [["safe_account", {}], ["prepare_safe_payment", { to: payees[0]!.address, amount: "1.5" }]] as const) {
+      const { data, text, isError } = await porthole.call(tool, { ...safe, ...more });
+      assert.ok(!isError, text);
+      assert.equal(data.threshold, 2);
+      assert.ok(data.notes.some((note: string) => note.startsWith("Recorded, not live")));
+    }
+  });
+
   test(`${era}: refuses instead of guessing`, async () => {
     const refuses = async (name: string, args: Record<string, unknown>, expected: RegExp) => {
       const { text, isError } = await porthole.call(name, args);
@@ -78,7 +90,12 @@ for (const era of eras) {
     await refuses("ask_ethereum", { ...usdc, args: [] }, /^Refused: BadQuestion\. .*takes 1 argument, not 0/);
     await refuses("ask_ethereum", { ...buidl, amount: { decimals: 6, position: 3 } }, /^Refused: BadQuestion/);
     await refuses("ask_ethereum", { ...buidl, function: "decimals()(uint8)" }, /^Failed, without an answer: This question was not recorded/);
+    for (const type of ["bool", "bytes4", "uint8"]) {
+      await refuses("ask_ethereum", { ...buidl, function: `totalSupply()(${type})` }, /^Refused: OtherReturnType/);
+    }
     await refuses("prepare_safe_payment", { safe: usdc!.contract, to: "GABC", amount: "1" }, /^Refused: BadPayment\. "GABC"/);
+    const payment = { safe: demoSafe.address, network: "sepolia", to: payees[0]!.address };
+    await refuses("prepare_safe_payment", { ...payment, amount: "9".repeat(41) }, /^Refused: AmountTooLarge/);
 
     const { data } = await porthole.call("ask_ethereum", usdc!);
     const file = await readFile(data.proof_file, "utf8");
@@ -87,6 +104,10 @@ for (const era of eras) {
     const other = `${answer.data.slice(0, -1)}${answer.data.endsWith("1") ? "2" : "1"}`;
     await writeFile(forged, file.replace(answer.data, other));
     await refuses("check_proof", { file: forged }, /^Refused: AnswerChanged/);
+    // Somebody who invents what the light client had proven, not only the answer.
+    const { evidence } = JSON.parse(file);
+    await writeFile(forged, JSON.stringify({ ...JSON.parse(file), evidence: { ...evidence, updates: [] } }));
+    await refuses("check_proof", { file: forged }, /^Refused: UnreadableProof/);
     await writeFile(forged, "SECRET=1234");
     await refuses("check_proof", { file: forged }, /^Refused: UnreadableProof(?![^]*1234)/);
   });

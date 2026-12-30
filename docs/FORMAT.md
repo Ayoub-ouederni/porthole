@@ -103,13 +103,18 @@ What the connector and `writeProof` keep is JSON with `format`, now `porthole-pr
 
 Whoever checks the file runs the contracts on these entries. They count only if the codes have the
 hashes in [`deployments.json`](../deployments.json) and the contracts the settings of this repository.
-The entries say that the light client has not heard of the block yet, so that it verifies the
-signature again. Who the validators are is the one thing that a file cannot show; it is compared with
-Ethereum's servers.
+What the contracts had found out before does not count: a block that the light client kept or a code
+that Porthole saved is left out, and the light client starts from an older block than the one in the
+file. So it verifies the signature again.
+
+Who the validators are is the one thing that a file cannot show. Somebody could invent 512 and sign
+for them, so **a file proves something only together with that comparison**: `compareValidators` asks
+Ethereum's servers, and `check_proof` says `holds: false` if it can reach none.
 
 ## A payment as a link
 
 `#safe=<network>:<address>&pay=<entry>&signed=<signatures>` after the address of the page. `entry` is
 Stellar's `SorobanAuthorizationEntry` in base64, without a signature, and `signed` holds those that
 were collected, 65 bytes each. Browsers do not send what stands after `#`. The page believes none of
-it: it asks the account again what the owners sign.
+it: it asks the account again what the owners sign, and refuses an approval that would be good for
+longer than an hour.

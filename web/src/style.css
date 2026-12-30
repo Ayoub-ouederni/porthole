@@ -365,6 +365,10 @@ section > * {
   font-size: 0.9375rem;
 }
 
+.note .long {
+  overflow-wrap: anywhere;
+}
+
 button,
 input,
 select,
@@ -541,6 +545,7 @@ ul {
 
 .own {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
@@ -618,6 +623,7 @@ mark {
 
 .slip {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.85rem;
   padding: 1.1rem 1.2rem 1.2rem;
   border: 1px solid var(--line);

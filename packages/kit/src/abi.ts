@@ -247,6 +247,23 @@ function decode(type: Type, data: Uint8Array, start: number): AbiValue {
   }
 }
 
+/** Reads an address of Ethereum. If it has capital letters, they must be right. */
+export function readAddress(text: string): Uint8Array {
+  if (!/^0x[0-9a-fA-F]{40}$/.test(text)) throw new Error(`"${text}" is not an Ethereum address`);
+  const address = fromHex(text);
+  const digits = text.slice(2);
+  const isPlain = digits === digits.toLowerCase() || digits === digits.toUpperCase();
+  if (!isPlain && text !== formatAddress(address)) throw new Error(`"${text}" has a typo: its capital letters do not fit the rest`);
+  return address;
+}
+
+/** An address as wallets show it. Its capital letters are a checksum (EIP-55). */
+export function formatAddress(address: Uint8Array): string {
+  const digits = toHex(address).slice(2);
+  const hash = toHex(keccak_256(new TextEncoder().encode(digits))).slice(2);
+  return `0x${[...digits].map((digit, index) => (parseInt(hash[index]!, 16) > 7 ? digit.toUpperCase() : digit)).join("")}`;
+}
+
 /** Reads an argument as a person types it. Lists are written like `[1, 2]`, tuples also like `(1, true)`. */
 export function parseValue(type: AbiFunction["inputs"][number], text: string): AbiValue {
   const trimmed = text.trim();
@@ -259,8 +276,7 @@ export function parseValue(type: AbiFunction["inputs"][number], text: string): A
       if (trimmed !== "true" && trimmed !== "false") throw new Error(`"${trimmed}" is neither true nor false`);
       return trimmed === "true";
     case "address":
-      if (!/^0x[0-9a-fA-F]{40}$/.test(trimmed)) throw new Error(`"${trimmed}" is not an Ethereum address`);
-      return fromHex(trimmed);
+      return readAddress(trimmed);
     case "fixedBytes":
     case "bytes":
       return fromHex(trimmed);

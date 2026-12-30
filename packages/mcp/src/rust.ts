@@ -3,7 +3,7 @@
  * `examples/fund-size`. Every type of Solidity's ABI is read into a Soroban type, except lists of
  * things that have no fixed length; then the contract returns the bytes as they are.
  */
-import { encodeCall, headSize, isDynamic, parseFunction, parseValue, type AbiValue, type Type } from "../../kit/src/abi.ts";
+import { encodeCall, headSize, isDynamic, parseFunction, parseValue, readAddress, type AbiValue, type Type } from "../../kit/src/abi.ts";
 import { toHex } from "../../kit/src/bytes.ts";
 import { Refusal } from "../../kit/src/errors.ts";
 import { DEFAULT_GAS, DEFAULT_MAX_AGE } from "../../kit/src/porthole.ts";
@@ -58,9 +58,18 @@ const KEYWORDS = new Set(
 );
 
 export function writeContract(wish: ContractWish): Written {
+  try {
+    return write(wish);
+  } catch (error) {
+    if (error instanceof Refusal) throw error;
+    throw new Refusal("BadQuestion", error instanceof Error ? error.message : undefined);
+  }
+}
+
+function write(wish: ContractWish): Written {
   const fn = parseFunction(wish.function);
   if (wish.args.length !== fn.inputs.length) {
-    throw new Refusal("BadQuestion", `${fn.signature} takes ${fn.inputs.length} arguments, not ${wish.args.length}`);
+    throw new Refusal("BadQuestion", `${fn.signature} takes ${fn.inputs.length} argument${fn.inputs.length === 1 ? "" : "s"}, not ${wish.args.length}`);
   }
   const plain = fn.signature.slice(0, fn.signature.indexOf("("));
   const name = functionName(wish.name ?? snakeCase(plain));
@@ -233,8 +242,7 @@ function addParameter(parameters: Parameter[], argument: string, type: string): 
 
 function askedContract(contract: string, parameters: Parameter[]): string {
   if (contract.startsWith("$")) return `${addParameter(parameters, contract, "BytesN<20>")}.clone()`;
-  if (!/^0x[0-9a-fA-F]{40}$/.test(contract)) throw new Refusal("BadQuestion", `"${contract}" is not an Ethereum address`);
-  return `bytesn!(&env, ${contract.toLowerCase()})`;
+  return `bytesn!(&env, ${toHex(readAddress(contract))})`;
 }
 
 /** What the Ethereum contract is sent. Parameters are cut out of an encoding with zeros in their place. */

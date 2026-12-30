@@ -17,7 +17,7 @@ import type { Deployments } from "./deployments.ts";
 import { Refusal } from "./errors.ts";
 import { fromJson, toJson, type Json } from "./json.ts";
 import { entryXdr, ledgerKey } from "./ledger.ts";
-import { contractConfig, networks } from "./networks.ts";
+import { contractConfig, networks, periodAt } from "./networks.ts";
 import { complete, countBits, Porthole, type Evidence } from "./porthole.ts";
 import { questionCall, type PlainQuestion } from "./questions.ts";
 import { RecordedStellar, type Invoker, type Snapshot } from "./recorded.ts";
@@ -67,7 +67,10 @@ export async function prove(
 
   const newest = evidence.updates.at(-1);
   if (!newest) throw new Refusal("ServersBehind");
-  const copy = forget(await porthole.stellar.copy(run.footprint), porthole.addresses.ethereum, newest);
+  const { ethereum } = porthole.addresses;
+  // If the light client on Stellar knows the block already, it did not look at the validators there.
+  const read = new Map([...run.footprint, ...committeeKeys(ethereum, evidence.updates)].map((key) => [key.toXdr("base64"), key]));
+  const copy = forget(await porthole.stellar.copy([...read.values()]), ethereum, newest);
   const file = { question, answer, evidence, stellar: copy };
   const here = await ask(file, engine, deployments, evidence);
   if (!here.value) throw Refusal.of(here);
@@ -148,13 +151,13 @@ function describe(file: ProofFile, run: Run): Proven {
   return {
     ...file,
     fn,
-    values: read(fn, file.answer),
+    values: valuesOf(fn, file.answer),
     signers: countBits(file.evidence.updates.at(-1)!.participation),
     instructions: run.instructions,
   };
 }
 
-function read(fn: AbiFunction, { outcome, data }: Answer): AbiValue[] {
+function valuesOf(fn: AbiFunction, { outcome, data }: Answer): AbiValue[] {
   if (outcome !== "Returned") return [];
   // Ethereum answers a call to an address without code with nothing, as if all were well.
   if (data.length === 0 && fn.outputs.length > 0) throw new Refusal("NobodyAnswers");
@@ -215,6 +218,16 @@ function expectOurs({ question, stellar }: ProofFile, { chains, precompiles, was
       if (found.get(setting(name)) !== (value as xdr.ScVal).toXdr("base64")) throw new Refusal("OtherContracts");
     }
   }
+}
+
+/** Where the light client keeps the validators who signed these updates. */
+function committeeKeys(lightClient: string, updates: Update[]): xdr.LedgerKey[] {
+  return updates.map(({ signatureSlot }) => {
+    const key = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Committee"), codec.u64.encode(periodAt(signatureSlot))]);
+    const contract = Address.fromString(lightClient).toScAddress();
+    const durability = xdr.ContractDataDurability.persistent;
+    return xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({ contract, key, durability }));
+  });
 }
 
 /** The ledger as if the light client had not heard of the block in `update` yet. */

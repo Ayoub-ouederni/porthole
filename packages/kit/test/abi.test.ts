@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { decodeResult, encodeCall, formatValue, parseFunction, parseValue, type AbiValue } from "../src/abi.ts";
+import { decodeResult, encodeCall, formatValue, parseFunction, parseValue, readAddress, type AbiValue } from "../src/abi.ts";
 import { fromHex, toHex } from "../src/bytes.ts";
 import { formatAmount, parseAmount } from "../src/format.ts";
 
@@ -50,6 +50,9 @@ test("says what is wrong with a question or an answer", () => {
   assert.throws(() => parseValue(parseFunction("f(uint8[])").inputs[0]!, "[1,2"), /not a list/);
   assert.throws(() => encodeCall(parseFunction("f(uint8)"), [256n]), /not a value of type uint8/);
   assert.throws(() => parseValue(inputs[1]!, "0x12"), /not an Ethereum address/);
+  const address = "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48";
+  for (const fine of [address, address.toLowerCase()]) assert.equal(toHex(readAddress(fine)), address.toLowerCase());
+  assert.throws(() => readAddress(address.replace("3606", "3607")), /has a typo/);
   assert.throws(() => decodeResult(parseFunction("f()(uint256)"), new Uint8Array(31)), /shorter than its type/);
   assert.throws(() => decodeResult(parseFunction("f()(uint256[])"), new Uint8Array(64).fill(255)), /shorter than its type/);
 });

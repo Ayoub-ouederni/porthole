@@ -7,7 +7,7 @@ import { fromHex, toHex } from "../src/bytes.ts";
 import { Demo } from "../src/demo.ts";
 import { Engine } from "../src/engine.ts";
 import type { Json } from "../src/json.ts";
-import { readPayment, writePayment } from "../src/payment-link.ts";
+import { readLink, writeLink } from "../src/payment-link.ts";
 import { answerText, compareValidators, prove, readProof, recheck, tamper, writeProof, type ProofFile } from "../src/proof-file.ts";
 import { demoSafe, payees, questions } from "../src/questions.ts";
 import { signWithKey, transfer } from "../src/safe.ts";
@@ -44,6 +44,19 @@ for (const { title, network, contract, function: fn, args } of questions) {
     }
   });
 }
+
+test("proves as much if Stellar knows the block already", async () => {
+  const later = Demo.recorded(engine, recording);
+  const [question] = questions;
+  const porthole = later.portholes[question!.network];
+  assert.ok((await porthole.follow()).length > 0);
+  const { network, contract, function: fn, args } = question!;
+  const file = readProof(writeProof(await prove(porthole, engine, deployments, { network, contract, function: fn, args })));
+  for (const lie of lies) {
+    const { refusal } = await tamper(file, lie, engine, deployments);
+    assert.ok(refusal && lie.refusals.includes(refusal.name), `${lie.title}: ${refusal?.name}`);
+  }
+});
 
 /** The first proof after somebody changed it. */
 function changed(change: (file: ProofFile) => void): ProofFile {
@@ -104,21 +117,21 @@ test("passes a payment on as a link", async () => {
   const proposal = await accounts.propose(safe, account, transfer(demo.xlm, account, payees[0]!.address, 5n));
   const [first] = demoSafe.owners;
   const signature = signWithKey(fromHex(first!.privateKey), proposal.safeMessage);
-  const link = writePayment({ network: "sepolia", safe, entry: proposal.entry, signatures: [signature.bytes] });
+  const link = writeLink({ network: "sepolia", safe, payment: { entry: proposal.entry, signatures: [signature.bytes] } });
   assert.match(link, /^safe=sepolia%3A0x[0-9a-f]{40}&pay=/);
 
-  const shared = readPayment(`#${link}`)!;
-  assert.deepEqual(shared.signatures, [signature.bytes]);
-  const restored = await accounts.restore(shared.safe, shared.entry);
+  const { payment } = readLink(`#${link}`)!;
+  assert.deepEqual(payment!.signatures, [signature.bytes]);
+  const restored = await accounts.restore(safe, payment!.entry);
   assert.deepEqual(restored.request, proposal.request);
   assert.equal(toHex(restored.safeMessage), toHex(proposal.safeMessage));
   assert.equal(restored.expires, proposal.expires);
 
   const other = fromHex("0x1111111111111111111111111111111111111111");
-  await assert.rejects(accounts.restore(other, shared.entry), { name: "OtherAccount" });
-  assert.equal(readPayment("#own-safe"), null);
-  assert.equal(readPayment(""), null);
-  for (const wrong of [link.slice(0, -2), link.replace("sepolia", "moon"), link.replace("pay=", "pay=x")]) {
-    assert.throws(() => readPayment(wrong), { name: "BrokenLink" });
+  await assert.rejects(accounts.restore(other, payment!.entry), { name: "OtherAccount" });
+  assert.deepEqual(readLink(writeLink({ network: "mainnet", safe })), { network: "mainnet", safe });
+  for (const nothing of ["#own-safe", "", "#"]) assert.equal(readLink(nothing), null);
+  for (const wrong of [link.slice(0, -2), link.replace("sepolia", "moon"), link.replace("pay=", "pay=x"), link.slice(link.indexOf("pay="))]) {
+    assert.throws(() => readLink(wrong), { name: "BrokenLink" });
   }
 });

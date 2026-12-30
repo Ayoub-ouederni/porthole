@@ -2,7 +2,7 @@ name: checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, mcp]
   pull_request:
 
 permissions:
@@ -37,10 +37,19 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - run: rustup toolchain install 1.101.0 --profile minimal --target wasm32v1-none && rustup default 1.101.0
+      - run: rustup toolchain install 1.101.0 --profile minimal --component rustfmt --target wasm32v1-none && rustup default 1.101.0
       - run: curl -sSfL "$STELLAR_CLI" | sudo tar -xz -C /usr/local/bin stellar
       - run: npm run build:contracts
       - run: git diff --exit-code --stat
+      # The contracts that the connector writes must compile and answer.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+        env:
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
+      - run: npm run test:contracts
 
   kit:
     runs-on: ubuntu-latest
@@ -56,7 +65,7 @@ jobs:
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: 1
       - run: npm run check
       - run: npm test
-      # What `npm start` serves must be what the sources say.
+      # What `npm start` serves and what `.mcp.json` starts must be what the sources say.
       - run: npm run build && git diff --exit-code --stat && test -z "$(git status --porcelain)"
 
   # Ethereum's own tests, all of those for the rules Porthole knows. None may fail or be refused.

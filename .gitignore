@@ -2,6 +2,8 @@ target/
 node_modules/
 dist/
 !web/dist/
+!packages/mcp/dist/
+porthole-proofs/
 .venv/
 __pycache__/
 .env

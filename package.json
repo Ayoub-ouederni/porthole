@@ -22,6 +22,7 @@
     "deploy": "node scripts/deploy.ts",
     "keep": "node scripts/keep.ts",
     "connector": "node scripts/connector.ts",
+    "package": "node scripts/try-package.ts",
     "compare": "node scripts/compare.ts",
     "attacks": "node scripts/attacks.ts",
     "example": "node scripts/example.ts",

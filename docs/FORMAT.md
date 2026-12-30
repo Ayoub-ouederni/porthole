@@ -89,3 +89,27 @@ Stellar accepts only once, and the ledger after which it is worthless.
 `Answer.outcome` tells a returned value from a `revert` and from a call that Ethereum stopped, for
 example for lack of gas. All three are answers: they are what Ethereum would have said. Whenever
 Porthole cannot be sure of that, it fails with a named error instead.
+
+## A proof as a file
+
+What the connector and `writeProof` keep is JSON with `format`, now `porthole-proof-1`, and
+
+| Field | Content |
+| --- | --- |
+| `question` | Network, contract, function and arguments as people write them. |
+| `answer` | The `Answer`. |
+| `evidence` | `updates`, `block` and `proof` as above, with every code in full. |
+| `stellar` | The entries of Stellar's ledger that the contracts read, and the ledger's time. |
+
+Whoever checks the file runs the contracts on these entries. They count only if the codes have the
+hashes in [`deployments.json`](../deployments.json) and the contracts the settings of this repository.
+The entries say that the light client has not heard of the block yet, so that it verifies the
+signature again. Who the validators are is the one thing that a file cannot show; it is compared with
+Ethereum's servers.
+
+## A payment as a link
+
+`#safe=<network>:<address>&pay=<entry>&signed=<signatures>` after the address of the page. `entry` is
+Stellar's `SorobanAuthorizationEntry` in base64, without a signature, and `signed` holds those that
+were collected, 65 bytes each. Browsers do not send what stands after `#`. The page believes none of
+it: it asks the account again what the owners sign.

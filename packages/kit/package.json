@@ -1,0 +1,33 @@
+{
+  "name": "stellar-porthole",
+  "version": "0.1.0",
+  "description": "Ask contracts on Ethereum from Stellar, with proof, and use the Stellar account of a Safe",
+  "keywords": ["stellar", "soroban", "ethereum", "safe", "light-client", "proof"],
+  "license": "Apache-2.0",
+  "homepage": "https://github.com/Ayoub-ouederni/porthole#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ayoub-ouederni/porthole.git",
+    "directory": "packages/kit"
+  },
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.18"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/packages/kit/src/index.d.ts",
+      "default": "./dist/packages/kit/src/index.js"
+    }
+  },
+  "files": ["dist"],
+  "scripts": {
+    "prepack": "node ../../scripts/build-kit.ts"
+  },
+  "dependencies": {
+    "@noble/curves": "^2.5.2",
+    "@noble/hashes": "^2.5.1",
+    "@stellar/stellar-sdk": "^17.4.0"
+  }
+}

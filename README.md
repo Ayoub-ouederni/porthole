@@ -14,7 +14,7 @@ on Ethereum state that it has proved. No bridge, no oracle, no zero-knowledge pr
 - **One transaction, a few hundredths of an XLM at most.** Proof, the Safe's code and payment
   together.
 - **Any contract, any question.** USDC, BlackRock's BUIDL, Chainlink, Uniswap: ask from your own
-  Stellar contract in one call.
+  Stellar contract in one call, or [in your own words from Claude Code](#ask-from-claude-code).
 
 ![The page: two owners signed, and the Safe's account pays on Stellar](docs/porthole.webp)
 
@@ -53,6 +53,55 @@ which of the two you see.
 
 The same in a terminal, after `npm install`: `npm run demo`, or without a network
 `npm run demo -- --recorded`.
+
+## Ask from Claude Code
+
+The repository brings a connector for programs that speak the
+[Model Context Protocol](https://modelcontextprotocol.io). Open your clone in
+[Claude Code](https://claude.com/claude-code), accept the connector `porthole`, and say what you want:
+
+- *How large is BlackRock's BUIDL fund? Give me the proof.*
+- *Now falsify that proof in every way you can.*
+- *Write me a Stellar contract that asks how much USDC a holder has.*
+- *Prepare a payment of 25 XLM from our Safe.*
+
+To have it in another project, run this there:
+`claude mcp add porthole -- node /path/to/porthole/packages/mcp/dist/server.js`
+
+| Tool | What it does |
+| --- | --- |
+| `ask_ethereum` | Asks any contract on Ethereum. Porthole answers on Stellar, then the same contract answers again on your computer. Gives the answer, the block and a file with the proof |
+| `check_proof` | Lets the contract answer again from such a file alone. Can falsify the proof first, in seven ways, and says how each lie is refused |
+| `write_stellar_contract` | Writes a Stellar contract that asks your question, and compiles it if Rust and the Stellar CLI are installed. If not, it says that nobody compiled it |
+| `safe_account` | The Stellar address of a Safe, its balance, and its owners and threshold with proof |
+| `prepare_safe_payment` | What the owners sign for a payment, and a link to the page where they sign and send it |
+
+**If a check fails, there is no answer**, but the name of what failed. The connector never falls back
+on what a server says. **It holds no key**: it cannot sign and cannot send. It runs with Node alone,
+from [one file](packages/mcp/dist) that GitHub compiles again on
+[every push](.github/workflows/checks.yml) and compares.
+
+What the copy on your computer still takes from others: the state of the Stellar contracts, from a
+Stellar server. The connector compares their code and settings with this repository, and the
+validators they trust with Ethereum's servers. If none of those can be reached, it says so.
+
+### Next to other connectors for Safe
+
+We read the code of two before we built ours. If you want to manage a Safe on Ethereum itself, they
+do things that ours does not.
+
+| | What it does | Where its answers come from | Keys |
+| --- | --- | --- | --- |
+| [safe-mcp-server](https://github.com/5ajaki/safe-mcp-server) | Lists and decodes the transactions of a Safe | Safe's transaction service | none |
+| [mcp-safe](https://github.com/dennisonbertram/mcp-safe) | Creates Safes, proposes and executes transactions, changes owners, on eight networks | The Ethereum server that you configure | A private key is a parameter of the tools that send |
+| Porthole | Asks any contract, with proof. Gives a Safe an account on Stellar and prepares its payments there. Changes nothing on Ethereum | Ethereum's validators, checked on Stellar and on your computer | none, the owners sign in their wallets |
+
+## In your own program
+
+[`packages/kit`](packages/kit/README.md) is the TypeScript behind the page and the connector: ask,
+keep and check proofs, call your own contract, pay from a Safe. `npm run package` packs it as
+`stellar-porthole`, installs it in an empty folder and runs the examples of its README there. It is
+not on npm yet.
 
 ## Who it is for
 
@@ -138,6 +187,8 @@ and blocks they trust with Ethereum. `npm run deploy` puts up a fresh set.
 | The same with random damage to the proof | 1,200, never a wrong answer | [every push](.github/workflows/checks.yml) |
 | Blocks of the light client, compared with several Ethereum servers | no field differs | `npm run compare` |
 | Attempts to cheat on the test network | all refused | `npm run attacks` |
+| Answers of the connector, compared with an Ethereum server, and seven lies about each | no difference, all refused | `npm run connector` |
+| Stellar contracts that the connector writes, with every kind of type in Solidity's ABI, compiled and run in Stellar's contract host | each value comes back unchanged | [every push](.github/workflows/checks.yml) |
 | The contracts compiled again on another computer | the same bytes as the deployed ones | [every push](.github/workflows/checks.yml), then `npm run verify` |
 
 ## What it costs

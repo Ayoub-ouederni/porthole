@@ -233,8 +233,8 @@ days, once for everybody. Payments only renew the account's own few bytes.
   because Ethereum's `ecrecover` accepts both.
 - **What wallets show.** The page shows the sentence, and the account refuses signatures for any other.
   But a wallet that signs for a Safe, as on the page, displays a `SafeMessage` with a hash, not the
-  sentence. An owner has to trust the page there, or compute the hash again. We have not tried the
-  Safe's own app, which receives the message itself.
+  sentence. An owner has to trust the page there, or compute the hash again. We tried MetaMask, and
+  have not tried the Safe's own app, which receives the message itself.
 - **The Safe reads only as many signatures as it needs.** Two good ones and a bad third are fine.
 
 What is not real in the demo: the test network's coins, the three payees, and the demo's Safe, whose

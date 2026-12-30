@@ -160,7 +160,7 @@ export function OwnSafe() {
           {task.busy && !found ? "Asking the Safe…" : "Find its account"}
         </button>
       </form>
-      {task.trouble && <Trouble error={task.trouble} retry={!found ? find : found.open ? follow : open} />}
+      {task.trouble && <Trouble error={task.trouble} retry={!found ? find : found.open ? follow : open} own />}
       {found && (
         <>
           <dl class="facts">
@@ -216,6 +216,8 @@ function OwnPayment({ found, received, refresh }: OwnPaymentProps) {
   const [pasted, setPasted] = useState("");
   const [receipt, setReceipt] = useState<Receipt | null>(null);
   const task = useTask();
+  /** What to try again, once a payment is prepared. */
+  const last = useRef<"sign" | "paste" | "pay">("pay");
   const accounts = found.network === "mainnet" ? demo.mainnetAccounts : demo.accounts;
 
   const forget = () => {
@@ -234,14 +236,22 @@ function OwnPayment({ found, received, refresh }: OwnPaymentProps) {
     const bytes = fromHex(hex);
     setSignatures(withSignature(signatures, found, proposal!, bytes));
   };
-  const sign = () => task.run(async () => add(await signWithWallet(proposal!.safeMessageData)));
+  const sign = () =>
+    task.run(async () => {
+      last.current = "sign";
+      const signed = signatures.map(({ owner }) => toHex(owner));
+      const missing = found.owners.filter((owner) => !signed.includes(owner));
+      add(await signWithWallet(proposal!.safeMessageData, missing));
+    });
   const paste = () =>
     task.run(async () => {
+      last.current = "paste";
       add(pasted.trim());
       setPasted("");
     });
   const pay = () =>
     task.run(async () => {
+      last.current = "pay";
       show({ scene: "harbour", cover: "open", busy: true, headline: "", detail: "Asking your Safe", signers: null });
       const { run, entry, evidence, ...approved } = await accounts.approve(proposal!, signatures);
       const signers = evidence.updates.at(-1)?.participation ?? approved.signers;
@@ -307,7 +317,7 @@ function OwnPayment({ found, received, refresh }: OwnPaymentProps) {
               Pay
             </button>
             {hasWallet() ? (
-              <button type="button" class="quiet" disabled={task.busy} onClick={sign}>
+              <button type="button" class="quiet" disabled={task.busy || signatures.length >= found.threshold} onClick={sign}>
                 Sign with my wallet
               </button>
             ) : (
@@ -343,7 +353,7 @@ function OwnPayment({ found, received, refresh }: OwnPaymentProps) {
           </details>
         </>
       )}
-      {task.trouble && <Trouble error={task.trouble} retry={proposal ? pay : prepare} />}
+      {task.trouble && <Trouble error={task.trouble} retry={proposal ? { sign, paste, pay }[last.current] : prepare} own />}
       {receipt?.transaction && (
         <p>
           <strong>Paid.</strong> <StellarTransaction hash={receipt.transaction}>See the transaction</StellarTransaction>,

@@ -40,8 +40,15 @@ export function StellarTransaction({ hash, children }: { hash: string; children:
 
 export const reason = (failure: Failure): string => explanations[failure.name] ?? failure.detail;
 
+interface TroubleProps {
+  error: Error;
+  retry(): void;
+  /** It is about the visitor's own Safe, which is not in the recording. */
+  own?: boolean;
+}
+
 /** Something went wrong that is not a refusal. Mostly a public server that does not answer. */
-export function Trouble({ error, retry }: { error: Error; retry(): void }) {
+export function Trouble({ error, retry, own = false }: TroubleProps) {
   const { demo, useRecording } = useShared();
   return (
     <div class="trouble" role="alert">
@@ -49,7 +56,7 @@ export function Trouble({ error, retry }: { error: Error; retry(): void }) {
       <button type="button" onClick={retry}>
         Try again
       </button>
-      {!demo.recordedAt && (
+      {!demo.recordedAt && !own && (
         <button type="button" onClick={useRecording}>
           Use the recording instead
         </button>

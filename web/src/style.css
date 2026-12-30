@@ -701,13 +701,14 @@ h3 {
   color: var(--red-lead);
 }
 
-/* On an upright phone the porthole stays at the top and the text passes below it. */
-@media (max-width: 899px) and (max-aspect-ratio: 1) {
+/* Where the window is too narrow for two columns, the porthole stays at the top and the text passes
+   below it: an upright phone or tablet, or a window that a wallet's side panel makes narrower. */
+@media (max-aspect-ratio: 11/10), (max-aspect-ratio: 6/5) and (max-width: 1000px) {
   :root {
     --stage: min(88vw, 56svh);
     --picture: calc(var(--stage) * 1.773);
     /* The middle of the glass is at a third of the picture. */
-    --shift: min(0px, 50vw - var(--picture) * 0.3345);
+    --shift: calc(50vw - var(--picture) * 0.3345);
   }
 
   header {
@@ -736,10 +737,20 @@ h3 {
     box-shadow: 0 6px 14px -8px #15302ab0;
   }
 
+  /* On the left the wall goes on with the bare end of the same picture: a mirror would show a
+     second porthole. */
+  .picture::before {
+    content: "";
+    position: absolute;
+    inset: 0 93% 0 -93%;
+    background: inherit;
+    mask: linear-gradient(to left, transparent, #000 7%);
+  }
+
   main {
     z-index: 0;
-    width: auto;
-    margin: 0;
+    width: min(48rem, 100%);
+    margin: 0 auto;
     padding: 0.75rem 0.75rem 3rem;
   }
 

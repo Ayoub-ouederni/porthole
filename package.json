@@ -15,7 +15,7 @@
     "dev": "vite web",
     "build": "vite build web && vite build packages/mcp",
     "check": "tsc -p .",
-    "test": "node --test packages/kit/test/*.test.ts packages/mcp/test/server.test.ts",
+    "test": "node --test packages/kit/test/*.test.ts packages/mcp/test/server.test.ts web/test/*.test.ts",
     "test:contracts": "node --test packages/mcp/test/rust.test.ts",
     "build:contracts": "scripts/build-contracts.sh",
     "build:engine": "scripts/build-engine.sh",

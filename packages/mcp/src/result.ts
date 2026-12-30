@@ -9,10 +9,18 @@ export interface Result {
 }
 
 /** Claude Code takes 25,000 tokens. Addresses and numbers need about one for two letters. */
-const LONGEST_VALUE = 12_000;
+const LONGEST_ANSWER = 12_000;
 
-export function result(lines: (string | null | undefined | false)[], data: Record<string, unknown>): Result {
-  return { content: [{ type: "text", text: lines.filter(Boolean).join("\n") }], structuredContent: data };
+type Lines = (string | null | undefined | false)[];
+
+/**
+ * Some programs show the model only the data, others only the text. `notes` are sentences that
+ * belong into both.
+ */
+export function result(lines: Lines, notes: Lines, data: Record<string, unknown>, more: string[] = []): Result {
+  const said = notes.filter(Boolean);
+  const text = [...lines.filter(Boolean), ...said, ...more].join("\n");
+  return { content: [{ type: "text", text }], structuredContent: { ...data, notes: said } };
 }
 
 /** A failed check is never followed by an answer from somewhere else. */
@@ -35,6 +43,16 @@ const HINTS: Record<string, string> = {
   StateTooOld: "Ask again: Ethereum's servers were slow to name a new final block.",
 };
 
-/** A long answer is cut in the text, and whole in the proof. */
-export const short = (text: string): string =>
-  text.length <= LONGEST_VALUE ? text : `${text.slice(0, LONGEST_VALUE)}… (${text.length - LONGEST_VALUE} letters more)`;
+/** A long answer is cut here, and whole in the proof. */
+export const short = (text: string, longest = LONGEST_ANSWER): string =>
+  text.length <= longest ? text : `${text.slice(0, longest)}… (${text.length - longest} letters more)`;
+
+/** The same for several values, which share the room. */
+export function shortAll(texts: string[]): string[] {
+  let room = LONGEST_ANSWER;
+  return texts.map((text) => {
+    const cut = short(text, room);
+    room = Math.max(0, room - text.length);
+    return cut;
+  });
+}

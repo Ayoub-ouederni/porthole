@@ -64,7 +64,7 @@ async function read(context: Context, { network, safe }: SafeName): Promise<Safe
 }
 
 const howToOpen = ({ page }: Context): string | false =>
-  page.startsWith("http://localhost") && `The page runs on this computer: \`npm start\` in ${repository} opens it at ${page}`;
+  page.startsWith("http://localhost") && `The page runs on this computer while \`npm start\` runs in ${repository}. Start it before the user opens the link.`;
 
 const about = ({ owners, threshold, block, network }: Safe): string[] => [
   `Owners, proven at block ${block} of ${network}: ${owners.join(", ")}`,
@@ -80,10 +80,11 @@ export async function safeAccount(context: Context, name: SafeName): Promise<Res
     [
       `Account on Stellar's test network: ${account}`,
       ...about(safe),
-      isOpen
-        ? `The account is open and has ${balance} XLM.`
-        : "The account is not open yet. It can be paid already. Before it can pay, somebody has to open it, which the page does.",
+      isOpen && `The account is open and has ${balance} XLM.`,
       `Page of this Safe: ${page}`,
+    ],
+    [
+      !isOpen && "The account is not open yet. It can be paid already. Before it can pay, somebody has to open it, which the page does.",
       howToOpen(context),
     ],
     { ...name, account, owners, threshold, block: Number(block), is_open: isOpen, balance_xlm: balance, proof_files: proofs, page },
@@ -106,15 +107,18 @@ export async function preparePayment(context: Context, name: SafeName, to: strin
   const page = `${context.page}#${writeLink({ ...safe, payment: { entry, signatures: [] } })}`;
   return result(
     [
-      "Prepared, not signed and not sent. This connector has no key and cannot do either.",
       `What the owners approve, in the words of the account's own contract: ${request.actions.join("; ")}`,
       `From: ${safe.account} on Stellar's test network`,
       ...about(safe),
-      `The owners open this link, sign with their wallets and send the payment: ${page}`,
-      howToOpen(context),
+      `Page: ${page}`,
       `Each wallet shows a SafeMessage with the hash ${toHex(request.hash)}. The hash that is signed is ${toHex(safeMessage)}`,
-      `The approval is good until about ${until}. After that, prepare the payment again.`,
       `For a wallet elsewhere, eth_signTypedData_v4 takes: ${JSON.stringify(safeMessageData)}`,
+    ],
+    [
+      "Prepared, not signed and not sent. This connector has no key and cannot do either.",
+      "The owners open the page, sign with their wallets and send the payment. The page also gives a link for the next owner, with the signatures so far.",
+      howToOpen(context),
+      `The approval is good until about ${until}. After that, prepare the payment again.`,
     ],
     {
       ...name,

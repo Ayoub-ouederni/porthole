@@ -14,9 +14,11 @@ export async function contract(context: Context, wish: Omit<ContractWish, "porth
     [
       isCompiled ? `Compiled for Stellar: ${compiled.wasm.length} bytes.` : `Not compiled, so nobody knows yet whether it compiles. ${compiled.reason}`,
       `\`${written.name}\` returns ${written.returns}.`,
+    ],
+    [
       !written.isDecoded && "The types of the answer have no counterpart on Stellar, so the contract returns the bytes as Ethereum's ABI encodes them.",
       "Whoever calls it adds `updates`, `block` and `proof`. scripts/example.ts in Porthole's repository shows how to get them.",
-      ...written.files.map(({ path, text }) => `\n${path}\n\`\`\`${path.endsWith(".rs") ? "rust" : "toml"}\n${text}\`\`\``),
+      "The dependency porthole-types comes from Porthole's repository on GitHub.",
     ],
     {
       state: compiled.state,
@@ -26,5 +28,6 @@ export async function contract(context: Context, wish: Omit<ContractWish, "porth
       returns: written.returns,
       files: written.files,
     },
+    written.files.map(({ path, text }) => `\n${path}\n\`\`\`${path.endsWith(".rs") ? "rust" : "toml"}\n${text}\`\`\``),
   );
 }

@@ -20,6 +20,7 @@ export const assetErrors: Record<number, string> = {
   11: "Deauthorized",
   12: "AmountTooLarge",
   13: "PayeeDoesNotTakeAsset",
+  14: "TooLittleForNewAccount",
 };
 
 export const explanations: Record<string, string> = {
@@ -59,6 +60,7 @@ export const explanations: Record<string, string> = {
   Deauthorized: "The issuer does not let this account use the asset.",
   AmountTooLarge: "The payee cannot hold this much.",
   PayeeDoesNotTakeAsset: "The payee has not said that it accepts this asset.",
+  TooLittleForNewAccount: "There is no account at the payee's address yet, and opening one takes at least 1 XLM.",
   AccountNotOpen: "The Safe's account on Stellar is not open yet. Opening it takes a transaction, which anybody can send.",
   NoSafe: "There is no Safe at this address on this network.",
   OtherAccount: "This payment is not from the account of this Safe.",

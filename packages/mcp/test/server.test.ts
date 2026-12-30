@@ -33,6 +33,8 @@ for (const era of eras) {
     assert.equal(data.amount, "158,806,032.517549");
     assert.equal(data.block, 26737232);
     assert.equal(data.signers, 505);
+    // Claude Code shows the model only the data.
+    assert.ok(data.notes.some((note: string) => note.startsWith("Recorded, not live")));
     assert.match(text, /158,806,032\.517549[^]*block 26737232[^]*Recorded, not live/);
     assert.ok(data.proof_file.startsWith(join(project, "porthole-proofs", "totalSupply-26737232-")));
 

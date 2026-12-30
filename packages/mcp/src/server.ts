@@ -46,6 +46,8 @@ const answer = {
   validators: z.enum(["confirmed", "not compared"]).describe("Whether Ethereum's servers name the same validators"),
 };
 
+const notes = z.array(z.string()).describe("What the user should know about this");
+
 /** Opened when it is first needed, so that a session that asks nothing loads nothing. */
 let opened: Promise<Context> | undefined;
 
@@ -67,7 +69,8 @@ function createServer(): McpServer {
       title: "Ask an Ethereum contract",
       description:
         "Reads any public function of any contract on Ethereum, with proof: balances, sizes of funds, prices, owners. " +
-        "Gives the answer, the block, and a file with the proof. Refuses by name if a check fails.",
+        "Gives the answer, the block, and a file with the proof. Refuses by name if a check fails. " +
+        "Nothing on Ethereum changes: a function that would change something is only tried.",
       inputSchema: z.object({
         contract: z.string().describe("Address of the contract on Ethereum, 0x and 40 digits"),
         function: functionText,
@@ -85,6 +88,7 @@ function createServer(): McpServer {
           .describe("If a returned value is an amount: also gives it with its decimal point"),
       }),
       outputSchema: z.object({
+        notes,
         ...answer,
         amount: z.string().optional(),
         porthole: z.string().describe("The contract on Stellar that answered"),
@@ -111,6 +115,7 @@ function createServer(): McpServer {
           .describe(`What to falsify. ${lies.map(({ id, title }) => `${id}: ${title.toLowerCase()}`).join("; ")}`),
       }),
       outputSchema: z.object({
+        notes,
         ...answer,
         holds: z.boolean(),
         question: z.string(),
@@ -147,6 +152,7 @@ function createServer(): McpServer {
         name: z.string().optional().describe("Name of the new function, in small letters. By default like the one on Ethereum"),
       }),
       outputSchema: z.object({
+        notes,
         state: z.enum(["compiled", "not compiled"]),
         reason: z.string().nullable().describe("Why it was not compiled"),
         wasm_bytes: z.number().nullable(),
@@ -183,6 +189,7 @@ function createServer(): McpServer {
         "and the Safe's owners and how many of them must sign, both with proof.",
       inputSchema: z.object({ safe, network }),
       outputSchema: z.object({
+        notes,
         safe: z.string(),
         network: z.string(),
         account: z.string().describe("Address on Stellar"),
@@ -213,6 +220,7 @@ function createServer(): McpServer {
         amount: z.string().describe("In XLM, like 25 or 0.5"),
       }),
       outputSchema: z.object({
+        notes,
         safe: z.string(),
         network: z.string(),
         account: z.string(),

@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { Keypair } from "@stellar/stellar-sdk";
 import { Demo } from "../src/demo.ts";
 import { Engine } from "../src/engine.ts";
 import type { Json } from "../src/json.ts";
@@ -79,4 +80,12 @@ test("takes an approval once, and only for what was signed", async () => {
   const next = await demo.propose(payees[0]!.address, AMOUNT);
   const again = await demo.accounts.approve(next, sign(next));
   assert.equal((await demo.accounts.send(next, again.entry)).failure, null);
+});
+
+test("names what a payment lacks as the asset's contract means it", async () => {
+  const demo = open();
+  // The numbers of these errors are also errors of the light client.
+  await assert.rejects(demo.propose(payees[0]!.address, 10n ** 17n), { name: "NotEnoughMoney" });
+  await assert.rejects(demo.propose(Keypair.random().publicKey(), 5_000_000n), { name: "TooLittleForNewAccount" });
+  await assert.rejects(demo.propose(payees[0]!.address, -1n), { name: "NegativeAmount" });
 });

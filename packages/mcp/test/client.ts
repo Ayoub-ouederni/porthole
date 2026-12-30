@@ -1,9 +1,12 @@
 /** Starts the compiled connector the way Claude Code does, and speaks to it. */
+import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/client";
 import { StdioClientTransport } from "@modelcontextprotocol/client/stdio";
 import type { Result } from "../src/result.ts";
 
+/** What `.mcp.json` tells every program to start. It finds the connector from any folder of the repository. */
+const { porthole } = JSON.parse(await readFile(new URL("../../../.mcp.json", import.meta.url), "utf8")).mcpServers;
 const server = fileURLToPath(new URL("../dist/server.js", import.meta.url));
 
 /** The protocol before and after July 2026. */
@@ -16,10 +19,10 @@ export interface Connector {
   log(): string;
 }
 
-export async function connect(era: (typeof eras)[number], project: string, env: Record<string, string> = {}): Promise<Connector> {
+export async function connect(era: (typeof eras)[number], project: string, env: Record<string, string> = {}, declared = false): Promise<Connector> {
   const transport = new StdioClientTransport({
     command: process.execPath,
-    args: [server],
+    args: declared ? porthole.args : [server],
     cwd: project,
     env: { PATH: process.env.PATH ?? "", HOME: process.env.HOME ?? "", CLAUDE_PROJECT_DIR: project, ...env },
     stderr: "pipe",

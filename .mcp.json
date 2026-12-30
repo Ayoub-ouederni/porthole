@@ -2,7 +2,10 @@
   "mcpServers": {
     "porthole": {
       "command": "node",
-      "args": ["${CLAUDE_PROJECT_DIR:-.}/packages/mcp/dist/server.js"]
+      "args": [
+        "-e",
+        "const file = 'packages/mcp/dist/server.js'; let folder = process.cwd(); while (!fs.existsSync(path.join(folder, file)) && folder !== path.dirname(folder)) folder = path.dirname(folder); import(url.pathToFileURL(path.join(folder, file)));"
+      ]
     }
   }
 }

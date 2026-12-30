@@ -4,6 +4,7 @@ import { mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
+import { fileURLToPath } from "node:url";
 import { questions } from "../../kit/src/questions.ts";
 import { lies } from "../../kit/src/tamper.ts";
 import { connect, eras } from "./client.ts";
@@ -13,6 +14,16 @@ after(() => rm(project, { recursive: true, force: true }));
 
 const TOOLS = ["ask_ethereum", "check_proof", "write_stellar_contract", "safe_account", "prepare_safe_payment"];
 const [usdc, buidl, price] = questions.map(({ contract, function: fn, args }) => ({ contract, function: fn, args }));
+
+test("starts as .mcp.json says, from any folder of the repository", async () => {
+  // Claude Code starts it in the folder where the person started Claude Code.
+  for (const folder of ["../../..", "../../../examples/fund-size/src"]) {
+    const porthole = await connect("modern", fileURLToPath(new URL(folder, import.meta.url)), { PORTHOLE_RECORDED: "1" }, true);
+    const { tools } = await porthole.client.listTools();
+    await porthole.client.close();
+    assert.deepEqual(tools.map(({ name }) => name), TOOLS);
+  }
+});
 
 for (const era of eras) {
   const porthole = await connect(era, project, { PORTHOLE_RECORDED: "1", PATH: "" });

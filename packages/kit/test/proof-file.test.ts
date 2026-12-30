@@ -103,26 +103,31 @@ function kept(contract: string, key: xdr.ScVal, val: xdr.ScVal, durability: "per
   return [entryXdr(xdr.LedgerEntryData.contractData(new xdr.ContractDataEntry(entry))), 2 ** 31];
 }
 
-const LATEST = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Latest")]).toXdr("base64");
-
-/** Changes the block that the light client in a file calls the newest. */
-function withLatest(file: ProofFile, change: (block: Block) => Block): Block {
+/** Changes what the light client in a file keeps with itself. */
+function withStorage(file: ProofFile, change: (storage: xdr.ScMapEntry[]) => xdr.ScMapEntry[]): void {
   const { ethereum } = deployments.chains[file.question.network];
-  let latest: Block | undefined;
   file.stellar.entries = file.stellar.entries.map(([entry, liveUntil]) => {
     const { data } = xdr.LedgerEntry.fromXdr(entry, "base64");
     if (data.type !== "contractData" || data.contractData.val.type !== "scvContractInstance") return [entry, liveUntil];
     if (Address.fromScAddress(data.contractData.contract).toString() !== ethereum) return [entry, liveUntil];
     const { executable, storage } = data.contractData.val.instance;
-    const changed = storage!.map(({ key, val }) => {
+    const val = xdr.ScVal.scvContractInstance(new xdr.ScContractInstance({ executable, storage: change(storage!) }));
+    return [entryXdr(xdr.LedgerEntryData.contractData(new xdr.ContractDataEntry({ ...data.contractData, val }))), liveUntil];
+  });
+}
+
+const LATEST = xdr.ScVal.scvVec([xdr.ScVal.scvSymbol("Latest")]).toXdr("base64");
+
+/** Changes the block that the light client in a file calls the newest. */
+function withLatest(file: ProofFile, change: (block: Block) => Block): Block {
+  let latest: Block | undefined;
+  withStorage(file, (storage) =>
+    storage.map(({ key, val }) => {
       if (key.toXdr("base64") !== LATEST) return new xdr.ScMapEntry({ key, val });
       latest = change(codec.block.decode(val));
       return new xdr.ScMapEntry({ key, val: codec.block.encode(latest) });
-    });
-    const instance = xdr.ScVal.scvContractInstance(new xdr.ScContractInstance({ executable, storage: changed }));
-    const entryData = new xdr.ContractDataEntry({ ...data.contractData, val: instance });
-    return [entryXdr(xdr.LedgerEntryData.contractData(entryData)), liveUntil];
-  });
+    }),
+  );
   return latest!;
 }
 
@@ -219,6 +224,8 @@ test("notices other contracts in a file", async () => {
     }).toXdr("base64");
   };
   await assert.rejects(recheck(edit("contractCode", cut), engine, deployments), { name: "OtherContracts" });
+  const twice = changed((file) => withStorage(file, (storage) => [storage[0]!, ...storage]));
+  await assert.rejects(recheck(twice, engine, deployments), { name: "OtherContracts" });
   const others = structuredClone(deployments);
   others.wasm.porthole = "00".repeat(32);
   await assert.rejects(recheck(changed(() => {}), engine, others), { name: "OtherContracts" });

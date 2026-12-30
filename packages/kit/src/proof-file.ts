@@ -228,6 +228,8 @@ function expectOurs({ question, stellar }: ProofFile, { chains, precompiles, was
     const code = executable.type === "contractExecutableWasm" ? toHex(executable.wasmHash.toBytes()).slice(2) : null;
     if (!ours || code !== ours.code) throw new Refusal("OtherContracts");
     const found = new Map((storage ?? []).map(({ key, val }) => [key.toXdr("base64"), val.toXdr("base64")]));
+    // Of two settings with one name, the contract could read the other.
+    if (found.size !== (storage ?? []).length) throw new Refusal("OtherContracts");
     for (const [name, value] of Object.entries(ours.settings)) {
       if (found.get(setting(name)) !== (value as xdr.ScVal).toXdr("base64")) throw new Refusal("OtherContracts");
     }

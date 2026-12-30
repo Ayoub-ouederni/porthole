@@ -23,7 +23,7 @@ test("encodes the examples of the specification", () => {
     `0xa5643bf2${words("60", "1", "a0", "4")}${text("dave")}${words("3", "1", "2", "3")}`,
   );
   assert.equal(
-    encoded("f(uint256,uint32[],bytes10,bytes)", ["0x123", "[0x456, 0x789]".replace(/0x(\w+)/g, '"0x$1"'), "0x31323334353637383930", "0x48656c6c6f2c20776f726c6421"]),
+    encoded("f(uint256,uint32[],bytes10,bytes)", ["0x123", "[0x456, 0x789]", "0x31323334353637383930", "0x48656c6c6f2c20776f726c6421"]),
     `0x8be65246${words("123", "80")}${text("1234567890")}${words("e0", "2", "456", "789", "d")}${text("Hello, world!")}`,
   );
   assert.equal(
@@ -47,6 +47,7 @@ test("says what is wrong with a question or an answer", () => {
   assert.throws(() => parseFunction("f(uint256)(uint256)x"), /Cannot read "x"/);
   const { inputs } = parseFunction("f(uint8,address,bool)");
   assert.throws(() => parseValue(inputs[0]!, "1.5"), /not a whole number/);
+  assert.throws(() => parseValue(parseFunction("f(uint8[])").inputs[0]!, "[1,2"), /not a list/);
   assert.throws(() => encodeCall(parseFunction("f(uint8)"), [256n]), /not a value of type uint8/);
   assert.throws(() => parseValue(inputs[1]!, "0x12"), /not an Ethereum address/);
   assert.throws(() => decodeResult(parseFunction("f()(uint256)"), new Uint8Array(31)), /shorter than its type/);

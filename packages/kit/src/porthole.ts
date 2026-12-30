@@ -2,6 +2,7 @@
 import { Address, xdr } from "@stellar/stellar-sdk";
 import { batches, type ClientState } from "./beacon/index.ts";
 import { toHex } from "./bytes.ts";
+import { Refusal } from "./errors.ts";
 import * as codec from "./scval.ts";
 import type { EthereumSource, GrowingProof } from "./source.ts";
 import type { StateBlock } from "./state.ts";
@@ -84,6 +85,7 @@ export class Porthole<S extends Stellar = Stellar> {
     let updates = await this.#news(latest, whole);
     if (updates.length > MOST_UPDATES) {
       // Nobody has updated the client for days. That takes transactions of its own.
+      if (!this.stellar.canSend) throw new Refusal("LightClientBehind");
       await this.follow();
       latest = await this.latest();
       updates = await this.#news(latest, whole);

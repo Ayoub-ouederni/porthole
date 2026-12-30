@@ -2,7 +2,7 @@
 import { fromHex } from "../bytes.ts";
 import { periodAt, withSchedule, type Network } from "../networks.ts";
 import { update as updateCodec } from "../scval.ts";
-import type { Checkpoint, Update } from "../types.ts";
+import type { Checkpoint, Committee, Update } from "../types.ts";
 import { beaconGet } from "./http.ts";
 import {
   blockRoot,
@@ -123,6 +123,13 @@ const maxSlot = (slot: bigint, update: ApiUpdate): bigint => {
   const finalized = BigInt(update.finalized_header.beacon.slot);
   return finalized > slot ? finalized : slot;
 };
+
+/** The validators of a sync period, as a beacon node names them. */
+export async function committeeOf(network: Network, period: bigint): Promise<Committee> {
+  const update = (await periodUpdates(network, period - 1n, period - 1n)).get(period - 1n);
+  if (!update?.next_sync_committee) throw new Error(`no node names the committee of period ${period}`);
+  return new CommitteeKeys(update.next_sync_committee).committee;
+}
 
 /** A checkpoint at the newest finalized block. */
 export async function latestCheckpoint(assumed: Network): Promise<Checkpoint> {

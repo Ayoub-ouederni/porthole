@@ -11,8 +11,8 @@ export interface Lie {
   description: string;
   /** Names of the errors that are a correct refusal. */
   refusals: string[];
-  /** `value` is a stored number that the answer depends on. */
-  tell(evidence: Evidence, value: Uint8Array): Evidence;
+  /** `value` is a stored number that the answer depends on, or null for whatever was read last. */
+  tell(evidence: Evidence, value: Uint8Array | null): Evidence;
 }
 
 function changed(bytes: Uint8Array, position: number): Uint8Array {
@@ -34,17 +34,35 @@ function replaced(bytes: Uint8Array, position: number, value: Uint8Array): Uint8
   return copy;
 }
 
-const stripped = (value: Uint8Array): Uint8Array => value.slice(value.findIndex((byte) => byte !== 0));
+/** Without the zeros in front. Nothing is left of zero. */
+function stripped(value: Uint8Array): Uint8Array {
+  const first = value.findIndex((byte) => byte !== 0);
+  return first < 0 ? new Uint8Array() : value.slice(first);
+}
+
+/** The node in which Ethereum stores `value`, or -1. Short numbers could be anywhere, so they do not count. */
+function nodeWith({ proof }: Evidence, value: Uint8Array): number {
+  const digits = stripped(value);
+  return digits.length < 3 ? -1 : proof.nodes.findLastIndex((node) => find(node, digits) >= 0);
+}
+
+/** The first number in an answer that is stored on Ethereum just like that, or null if all are computed. */
+export function storedValue(evidence: Evidence, answer: Uint8Array): Uint8Array | null {
+  for (let start = 0; start + 32 <= answer.length; start += 32) {
+    const word = answer.slice(start, start + 32);
+    if (nodeWith(evidence, word) >= 0) return word;
+  }
+  return null;
+}
 
 /** The proof with the stored value made larger, and the position of the changed node. */
-function withLargerValue({ proof }: Evidence, value: Uint8Array): { nodes: Uint8Array[]; index: number } {
-  const digits = stripped(value);
-  if (digits.length < 3) throw new Error("the value is too short to be found in the proof");
-  const index = proof.nodes.findLastIndex((node) => find(node, digits) >= 0);
-  if (index < 0) throw new Error("the value is not in the proof as it is");
-  const node = proof.nodes[index]!;
-  const nodes = [...proof.nodes];
-  nodes[index] = changed(node, find(node, digits));
+function withLargerValue(evidence: Evidence, value: Uint8Array | null): { nodes: Uint8Array[]; index: number } {
+  const nodes = [...evidence.proof.nodes];
+  const index = value ? nodeWith(evidence, value) : nodes.length - 1;
+  const node = nodes[index];
+  if (!node) throw new Error("the value is not in the proof as it is");
+  // A node of the trie ends with what is stored there.
+  nodes[index] = changed(node, value ? find(node, stripped(value)) : node.length - 1);
   return { nodes, index };
 }
 
@@ -59,7 +77,7 @@ function withLastUpdate(evidence: Evidence, change: (update: Update) => Update):
  * Changes the stored value and then computes every hash above it again, up to the block's state
  * root. The trie proof is flawless; it only belongs to a block that never existed.
  */
-function forge(evidence: Evidence, value: Uint8Array): Evidence {
+function forge(evidence: Evidence, value: Uint8Array | null): Evidence {
   const { nodes, index } = withLargerValue(evidence, value);
   let before = keccak_256(evidence.proof.nodes[index]!);
   let after = keccak_256(nodes[index]!);

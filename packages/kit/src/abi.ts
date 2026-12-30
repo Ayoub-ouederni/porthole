@@ -7,7 +7,7 @@ import { concat, fromHex, toHex } from "./bytes.ts";
 
 export type AbiValue = bigint | boolean | string | Uint8Array | AbiValue[];
 
-type Type =
+export type Type =
   | { kind: "uint" | "int"; bits: number; name: string }
   | { kind: "address" | "bool" | "bytes" | "string"; name: string }
   | { kind: "fixedBytes"; length: number; name: string }
@@ -101,7 +101,7 @@ function elementary(word: string): Type {
   throw new Error(`Unknown type "${word}"`);
 }
 
-const isDynamic = (type: Type): boolean => {
+export const isDynamic = (type: Type): boolean => {
   switch (type.kind) {
     case "bytes":
     case "string":
@@ -116,7 +116,7 @@ const isDynamic = (type: Type): boolean => {
 };
 
 /** Bytes that a value takes in the head of its tuple. */
-const headSize = (type: Type): number => {
+export const headSize = (type: Type): number => {
   if (isDynamic(type)) return 32;
   if (type.kind === "array") return type.length! * headSize(type.item);
   if (type.kind === "tuple") return type.items.reduce((sum, item) => sum + headSize(item), 0);
@@ -247,7 +247,7 @@ function decode(type: Type, data: Uint8Array, start: number): AbiValue {
   }
 }
 
-/** Reads an argument as a person types it. Lists and tuples are written as JSON. */
+/** Reads an argument as a person types it. Lists are written like `[1, 2]`, tuples also like `(1, true)`. */
 export function parseValue(type: AbiFunction["inputs"][number], text: string): AbiValue {
   const trimmed = text.trim();
   switch (type.kind) {
@@ -268,8 +268,7 @@ export function parseValue(type: AbiFunction["inputs"][number], text: string): A
       return text;
     case "array":
     case "tuple": {
-      const items: unknown = JSON.parse(trimmed);
-      if (!Array.isArray(items)) throw new Error(`"${trimmed}" is not a list`);
+      const items = parseList(trimmed);
       if (type.kind === "tuple" && items.length !== type.items.length) throw new Error(`${type.name} is longer`);
       return items.map((item, index) =>
         parseValue(
@@ -279,6 +278,21 @@ export function parseValue(type: AbiFunction["inputs"][number], text: string): A
       );
     }
   }
+}
+
+/** The items of a list. Numbers stay text, because JSON would round the large ones. */
+function parseList(text: string): unknown[] {
+  const quoted = text.replace(/"(?:[^"\\]|\\.)*"|[()]|[^\s",[\]()]+/g, (part) => {
+    if (part.startsWith('"')) return part;
+    return part === "(" ? "[" : part === ")" ? "]" : JSON.stringify(part);
+  });
+  try {
+    const items: unknown = JSON.parse(quoted);
+    if (Array.isArray(items)) return items;
+  } catch {
+    // Said below.
+  }
+  throw new Error(`"${text}" is not a list`);
 }
 
 /** The inverse, for display. */

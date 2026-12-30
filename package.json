@@ -16,6 +16,7 @@
     "build": "vite build web",
     "check": "tsc -p .",
     "test": "node --test packages/kit/test/*.test.ts",
+    "test:contracts": "node --test packages/mcp/test/rust.test.ts",
     "build:contracts": "scripts/build-contracts.sh",
     "build:engine": "scripts/build-engine.sh",
     "deploy": "node scripts/deploy.ts",
@@ -37,9 +38,12 @@
     "@fontsource-variable/sofia-sans": "6.0.0",
     "@fontsource-variable/sofia-sans-extra-condensed": "6.0.0",
     "@fontsource-variable/sometype-mono": "6.0.0",
+    "@modelcontextprotocol/client": "2.6.0",
+    "@modelcontextprotocol/server": "2.6.0",
     "@types/node": "26.6.12",
     "playwright": "1.66.1",
     "typescript": "7.1.2",
-    "vite": "8.4.6"
+    "vite": "8.4.6",
+    "zod": "4.6.7"
   }
 }

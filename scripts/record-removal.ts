@@ -22,7 +22,6 @@ import { LiveEthereum } from "../packages/kit/src/source.ts";
 import { serverAnswer } from "../packages/kit/src/state.ts";
 import type { Answer, Call } from "../packages/kit/src/types.ts";
 import { newStellar, pause, readDeployments, root } from "./common.ts";
-import { takeSnapshot } from "./snapshot.ts";
 
 const REMOVED_OWNER = toHex(keccak_256(new TextEncoder().encode("RemovedOwner(address)")));
 const POLL_MS = 60_000;
@@ -104,7 +103,7 @@ async function candidates({ safe, owner, transaction }: Event): Promise<Candidat
 async function witness(call: Call): Promise<Witness> {
   const reply = await porthole.ask(call, REMOVAL_MAX_AGE);
   if (!reply.answer) throw new Error(`Porthole refused: ${reply.run.failure?.detail}`);
-  const snapshot = await takeSnapshot(stellar, [reply.run]);
+  const snapshot = await stellar.copy(reply.run.footprint);
   const receipt = await porthole.record(call, reply.evidence, REMOVAL_MAX_AGE);
   if (!receipt.value) throw new Error(`the transaction failed: ${receipt.failure?.detail}`);
   return {

@@ -15,8 +15,8 @@ import { readFile } from "node:fs/promises";
 import { Address, hash, xdr } from "@stellar/stellar-sdk";
 import { rpcCall } from "../packages/kit/src/beacon/http.ts";
 import { fromHex, toHex } from "../packages/kit/src/bytes.ts";
-import { CommitteeKeys, periodUpdates, withCurrentForks } from "../packages/kit/src/beacon/index.ts";
-import { contractConfig, networks, type Network } from "../packages/kit/src/networks.ts";
+import { committeeOf, withCurrentForks } from "../packages/kit/src/beacon/index.ts";
+import { contractConfig, networks } from "../packages/kit/src/networks.ts";
 import { demoSafe } from "../packages/kit/src/questions.ts";
 import * as codec from "../packages/kit/src/scval.ts";
 import type { Committee, Config } from "../packages/kit/src/types.ts";
@@ -86,13 +86,6 @@ async function trustedCommittee(client: string, period: bigint): Promise<Committ
   return codec.committee.decode(entry.data.contractData.val);
 }
 
-/** The same validators, as a beacon node names them. */
-async function realCommittee(network: Network, period: bigint): Promise<Committee> {
-  const update = (await periodUpdates(network, period - 1n, period - 1n)).get(period - 1n);
-  if (!update?.next_sync_committee) throw new Error(`no node names the committee of period ${period}`);
-  return new CommitteeKeys(update.next_sync_committee).committee;
-}
-
 const settings = (config: Config): [string, string][] => [
   ["chain", String(config.chainId)],
   ["genesis", `${toHex(config.genesisValidatorsRoot)} at ${config.genesisTime}`],
@@ -141,7 +134,7 @@ for (const name of ["mainnet", "sepolia"] as const) {
     check(`${name}: ${fork} begins`, agrees ? `epoch ${epoch}` : `epoch ${before} to ${after}`, `epoch ${epoch}`);
   });
   for (const period of codec.vec(codec.u64).decode(await read(ethereum, "committees"))) {
-    const [trusted, real] = await Promise.all([trustedCommittee(ethereum, period), realCommittee(network, period)]);
+    const [trusted, real] = await Promise.all([trustedCommittee(ethereum, period), committeeOf(network, period)]);
     check(`${name}: validators of period ${period}`, toHex(trusted.keysRoot), toHex(real.keysRoot));
     check(`${name}: sum of their keys`, short(trusted.aggregate), short(real.aggregate));
   }

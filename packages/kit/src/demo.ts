@@ -1,12 +1,13 @@
 /** The demo without its looks: what the page and `npm run demo` do, live or from a recording. */
 import { Address, Asset as StellarAsset, type Keypair } from "@stellar/stellar-sdk";
-import { decodeResult, encodeCall, parseFunction, parseValue, type AbiFunction, type AbiValue } from "./abi.ts";
+import { decodeResult, type AbiFunction, type AbiValue } from "./abi.ts";
 import { equal, fromHex } from "./bytes.ts";
 import type { Deployments } from "./deployments.ts";
+import { Refusal } from "./errors.ts";
 import { fromJson, type Json } from "./json.ts";
 import { networks, type Network } from "./networks.ts";
-import { DEFAULT_GAS, Porthole, type Evidence, type Reply } from "./porthole.ts";
-import { demoSafe, questions, type Question } from "./questions.ts";
+import { Porthole, type Evidence, type Reply } from "./porthole.ts";
+import { demoSafe, questionCall, questions, type Question } from "./questions.ts";
 import { RecordedStellar, type Invoker, type Snapshot } from "./recorded.ts";
 import { SafeAccounts, signWithKey, transfer, type Proposal, type Signature } from "./safe.ts";
 import { LiveEthereum, RecordedEthereum, type EthereumRecording, type EthereumSource } from "./source.ts";
@@ -61,14 +62,6 @@ export interface Tampered {
   run: Run;
   /** Refused, or had no effect: the answer is still the true one. Anything else would be a bug. */
   outcome: "refused" | "harmless" | "fooled";
-}
-
-export function questionCall(question: Question): { fn: AbiFunction; call: Call } {
-  const fn = parseFunction(question.function);
-  if (question.args.length !== fn.inputs.length) throw new Error(`${fn.signature} takes ${fn.inputs.length} arguments`);
-  const data = encodeCall(fn, question.args.map((arg, index) => parseValue(fn.inputs[index]!, arg)));
-  if (!/^0x[0-9a-fA-F]{40}$/.test(question.contract)) throw new Error(`"${question.contract}" is not an Ethereum address`);
-  return { fn, call: { from: new Uint8Array(20), to: fromHex(question.contract), data, gas: DEFAULT_GAS } };
 }
 
 export class Demo {
@@ -132,7 +125,7 @@ export class Demo {
     const porthole = this.portholes[question.network];
     const reply = await porthole.ask(call);
     const { answer, run } = reply;
-    if (!answer) throw new Refusal(run);
+    if (!answer) throw Refusal.of(run);
     const server = await porthole.source.serverAnswer(call, answer.block).catch(() => null);
     const agrees = server !== null && server.outcome === answer.outcome && equal(server.data, answer.data);
     const values = answer.outcome === "Returned" ? decodeResult(fn, answer.data) : [];
@@ -145,7 +138,7 @@ export class Demo {
     const porthole = this.portholes[question.network];
     const { evidence } = await porthole.gather(call, { whole: true });
     const run = await porthole.askWith(call, evidence);
-    if (!run.value) throw new Refusal(run);
+    if (!run.value) throw Refusal.of(run);
     const truth = porthole.decode(run).data;
     const start = 32 * (question.display?.index ?? 0);
     return { call, evidence, truth, number: truth.slice(start, start + 32) };
@@ -190,15 +183,5 @@ export class Demo {
 
   sign(proposal: Proposal, privateKey: string): Signature {
     return signWithKey(fromHex(privateKey), proposal.safeMessage);
-  }
-}
-
-/** A refusal where an answer was expected. */
-export class Refusal extends Error {
-  readonly run: Run;
-
-  constructor(run: Run) {
-    super(run.failure ? `${run.failure.name}: ${run.failure.detail}` : "no answer");
-    this.run = run;
   }
 }

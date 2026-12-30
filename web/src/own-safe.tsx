@@ -1,12 +1,11 @@
 /** The same payment with the visitor's own Safe. */
 import { StrKey } from "@stellar/stellar-sdk";
 import { useState } from "preact/hooks";
-import { decodeResult, encodeCall, parseFunction } from "../../packages/kit/src/abi.ts";
+import { decodeResult } from "../../packages/kit/src/abi.ts";
 import { fromHex, toHex } from "../../packages/kit/src/bytes.ts";
-import { Refusal } from "../../packages/kit/src/demo.ts";
+import { Refusal } from "../../packages/kit/src/errors.ts";
 import { formatAmount, parseAmount } from "../../packages/kit/src/format.ts";
-import { DEFAULT_GAS } from "../../packages/kit/src/porthole.ts";
-import { demoSafe, payees } from "../../packages/kit/src/questions.ts";
+import { demoSafe, payees, questionCall } from "../../packages/kit/src/questions.ts";
 import { readSignature, transfer, type Proposal, type Signature } from "../../packages/kit/src/safe.ts";
 import type { Receipt } from "../../packages/kit/src/stellar.ts";
 import { useShared, useTask } from "./context.ts";
@@ -40,10 +39,9 @@ export function OwnSafe() {
   const accounts = network === "mainnet" ? demo.mainnetAccounts : demo.accounts;
   /** Reads the Safe on Ethereum, through Porthole like everything else. */
   const read = async (safe: Uint8Array, signature: string) => {
-    const fn = parseFunction(signature);
-    const call = { from: new Uint8Array(20), to: safe, data: encodeCall(fn, []), gas: DEFAULT_GAS };
+    const { fn, call } = questionCall({ network, contract: toHex(safe), function: signature, args: [] });
     const { answer, run } = await demo.portholes[network].ask(call);
-    if (!answer) throw new Refusal(run);
+    if (!answer) throw Refusal.of(run);
     if (answer.outcome !== "Returned" || answer.data.length === 0) throw new Error("There is no Safe at this address.");
     return decodeResult(fn, answer.data)[0]!;
   };

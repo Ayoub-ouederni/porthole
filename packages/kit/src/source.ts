@@ -20,6 +20,14 @@ export interface EthereumSource {
   serverAnswer(call: Call, block: bigint): Promise<ServerAnswer | null>;
 }
 
+/** `proof` without the codes that the contract has saved. */
+export async function leaveOut({ nodes, codes }: Proof, stored: StoredCodes): Promise<Proof> {
+  const hashes = codes.map((code) => keccak_256(code));
+  const storedCodes = await stored(hashes);
+  const isStored = (hash: Uint8Array) => storedCodes.some((other) => equal(hash, other));
+  return { nodes, codes: codes.filter((_, index) => !isStored(hashes[index]!)), storedCodes };
+}
+
 export class LiveEthereum implements EthereumSource {
   readonly network: Network;
 
@@ -74,11 +82,8 @@ export class RecordedEthereum implements EthereumSource {
   async proof(call: Call, _block: StateBlock, stored: StoredCodes): Promise<GrowingProof> {
     const recorded = this.#find(call);
     if (!recorded) throw new Error("This question was not recorded. It needs the network.");
-    // The recording has all codes. Leave out those that the contract has saved.
-    const hashes = recorded.proof.codes.map((code) => keccak_256(code));
-    const storedCodes = await stored(hashes);
-    const codes = recorded.proof.codes.filter((_, index) => !storedCodes.some((hash) => equal(hash, hashes[index]!)));
-    const proof = { nodes: recorded.proof.nodes, codes, storedCodes };
+    // The recording has all codes.
+    const proof = await leaveOut(recorded.proof, stored);
     return {
       proof: () => proof,
       addMissing: () => Promise.reject(new Error("The recording lacks something that this question needs.")),

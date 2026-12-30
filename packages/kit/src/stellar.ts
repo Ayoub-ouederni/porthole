@@ -10,6 +10,8 @@ import {
   xdr,
 } from "@stellar/stellar-sdk";
 import { contractErrors } from "./errors.ts";
+import { entryXdr } from "./ledger.ts";
+import type { Snapshot } from "./recorded.ts";
 
 export interface Invocation {
   contract: string;
@@ -66,6 +68,8 @@ export interface LedgerEntry {
 /** The part of Stellar that the kit needs. */
 export interface Stellar {
   readonly live: boolean;
+  /** Whether there is somebody who pays for transactions. */
+  readonly canSend: boolean;
   readonly passphrase: string;
   now(): Promise<LedgerTime>;
   entries(keys: xdr.LedgerKey[]): Promise<LedgerEntry[]>;
@@ -74,6 +78,8 @@ export interface Stellar {
   send(invocation: Invocation, auth?: xdr.SorobanAuthorizationEntry[]): Promise<Receipt>;
   /** Does what the first `send` would have to wait for. */
   prepare(): Promise<void>;
+  /** A copy of these entries as they are now, with which calls can be replayed. */
+  copy(keys: xdr.LedgerKey[]): Promise<Snapshot>;
 }
 
 export function hostFunction({ contract, method, args }: Invocation): xdr.HostFunction {
@@ -143,9 +149,13 @@ export interface LiveOptions {
 const LEEWAY = { cpuInstructions: 3_000_000 };
 const INCLUSION_FEE = "100000";
 const POLLS = 45;
+/** Stellar's limits for one transaction, and lifetimes in ledgers, on the test network. */
+const LIMITS = { maxInstructions: 400_000_000, maxMemory: 41_943_040 };
+const LIFETIMES = { baseReserve: 5_000_000, minTemporaryTtl: 720, minPersistentTtl: 120_960, maxTtl: 3_110_400 };
 
 export class LiveStellar implements Stellar {
   readonly live = true;
+  readonly canSend: boolean;
   readonly passphrase: string;
   readonly payer: Keypair | null;
   readonly #servers: rpc.Server[];
@@ -155,6 +165,7 @@ export class LiveStellar implements Stellar {
   constructor({ rpcs, passphrase, payer, friendbot }: LiveOptions) {
     this.passphrase = passphrase;
     this.payer = payer ?? null;
+    this.canSend = this.payer !== null;
     this.#servers = rpcs.map((url) => new rpc.Server(url));
     this.#friendbot = friendbot;
   }
@@ -180,6 +191,30 @@ export class LiveStellar implements Stellar {
     if (keys.length === 0) return [];
     const { entries } = await this.#ask((server) => server.getLedgerEntries(...keys));
     return entries.map(({ val, liveUntilLedgerSeq }) => ({ data: val, liveUntil: liveUntilLedgerSeq ?? null }));
+  }
+
+  async copy(keys: xdr.LedgerKey[]): Promise<Snapshot> {
+    const names = new Set(keys.map((key) => key.toXdr("base64")));
+    const { sequence, timestamp } = await this.now();
+    const [entries, cpuCosts, memoryCosts] = await Promise.all([
+      this.entries([...names].map((name) => xdr.LedgerKey.fromXdr(name, "base64"))),
+      this.#costs(xdr.ConfigSettingId.configSettingContractCostParamsCpuInstructions),
+      this.#costs(xdr.ConfigSettingId.configSettingContractCostParamsMemoryBytes),
+    ]);
+    return {
+      passphrase: this.passphrase,
+      ledger: { protocol: 30, sequence, timestamp: Number(timestamp), ...LIFETIMES },
+      ...LIMITS,
+      cpuCosts,
+      memoryCosts,
+      entries: entries.map(({ data, liveUntil }) => [entryXdr(data), liveUntil]),
+    };
+  }
+
+  async #costs(configSettingId: xdr.ConfigSettingId): Promise<string> {
+    const [entry] = await this.entries([xdr.LedgerKey.configSetting(new xdr.LedgerKeyConfigSetting({ configSettingId }))]);
+    if (entry?.data.type !== "configSetting") throw new Error("Stellar does not tell its costs");
+    return entry.data.configSetting.toXdr("base64");
   }
 
   #build(source: Account, operation: xdr.Operation, footprint?: xdr.SorobanTransactionData): Transaction {

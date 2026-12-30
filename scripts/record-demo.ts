@@ -8,16 +8,15 @@ import { writeFile } from "node:fs/promises";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import type { xdr } from "@stellar/stellar-sdk";
 import { toHex } from "../packages/kit/src/bytes.ts";
-import { Demo, questionCall, type DemoRecording } from "../packages/kit/src/demo.ts";
+import { Demo, type DemoRecording } from "../packages/kit/src/demo.ts";
 import { toJson } from "../packages/kit/src/json.ts";
 import { networks } from "../packages/kit/src/networks.ts";
 import { complete, stateBlock } from "../packages/kit/src/porthole.ts";
-import { demoSafe, payees, questions } from "../packages/kit/src/questions.ts";
+import { demoSafe, payees, questionCall, questions } from "../packages/kit/src/questions.ts";
 import { ProofBuilder } from "../packages/kit/src/state.ts";
 import type { RecordedCall } from "../packages/kit/src/source.ts";
 import type { Invocation, LiveStellar, Run } from "../packages/kit/src/stellar.ts";
 import { newStellar, pause, readDeployments, root, transactionLink, XLM } from "./common.ts";
-import { takeSnapshot } from "./snapshot.ts";
 
 const deployments = await readDeployments();
 const stellar = newStellar();
@@ -113,7 +112,7 @@ const [mainnet, sepolia] = await Promise.all([recordQuestions(), recordSafe()]);
 const recording: DemoRecording = {
   recordedAt: new Date().toISOString(),
   deployments,
-  snapshot: await takeSnapshot(stellar, runs, asked),
+  snapshot: await stellar.copy([...runs.flatMap((run) => run.footprint), ...asked]),
   ethereum: { mainnet, sepolia },
 };
 

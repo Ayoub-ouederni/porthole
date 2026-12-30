@@ -1,6 +1,5 @@
 /** Small pieces that several sections use. */
 import type { ComponentChildren } from "preact";
-import { Refusal } from "../../packages/kit/src/demo.ts";
 import { explanations } from "../../packages/kit/src/errors.ts";
 import type { Failure } from "../../packages/kit/src/stellar.ts";
 import { useShared } from "./context.ts";
@@ -44,10 +43,9 @@ export const reason = (failure: Failure): string => explanations[failure.name] ?
 /** Something went wrong that is not a refusal. Mostly a public server that does not answer. */
 export function Trouble({ error, retry }: { error: Error; retry(): void }) {
   const { demo, useRecording } = useShared();
-  const text = error instanceof Refusal && error.run.failure ? reason(error.run.failure) : error.message;
   return (
     <div class="trouble" role="alert">
-      <p>{text}</p>
+      <p>{error.message}</p>
       <button type="button" onClick={retry}>
         Try again
       </button>

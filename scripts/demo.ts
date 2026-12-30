@@ -6,9 +6,9 @@
  */
 import { readFile } from "node:fs/promises";
 import { Keypair } from "@stellar/stellar-sdk";
-import { Demo, Refusal } from "../packages/kit/src/demo.ts";
+import { Demo } from "../packages/kit/src/demo.ts";
 import { Engine } from "../packages/kit/src/engine.ts";
-import { explanations } from "../packages/kit/src/errors.ts";
+import { explanations, Refusal } from "../packages/kit/src/errors.ts";
 import { formatAmount } from "../packages/kit/src/format.ts";
 import type { Json } from "../packages/kit/src/json.ts";
 import { demoSafe, payees, questions } from "../packages/kit/src/questions.ts";
@@ -65,7 +65,7 @@ line("The owners sign", proposal.request.actions[0]!);
 line("Ada alone", outcome((await demo.accounts.approve(proposal, [ada!])).run));
 line("Ada and Mallory, who is no owner", outcome((await demo.accounts.approve(proposal, [ada!, mallory])).run));
 const approved = await demo.accounts.approve(proposal, [ada!, grace!]);
-if (approved.run.failure) throw new Refusal(approved.run);
+if (approved.run.failure) throw Refusal.of(approved.run);
 const receipt = await demo.accounts.send(proposal, approved.entry);
 line("Ada and Grace", outcome(receipt));
 if (receipt.transaction) {

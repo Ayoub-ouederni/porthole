@@ -1,14 +1,36 @@
-/** Questions that the demo asks, and contracts whose code is worth saving on Stellar. */
+/** Questions to Ethereum, those that the demo asks, and contracts whose code is worth saving on Stellar. */
+import { encodeCall, parseFunction, parseValue, type AbiFunction } from "./abi.ts";
+import { fromHex } from "./bytes.ts";
+import { Refusal } from "./errors.ts";
 import type { Network } from "./networks.ts";
+import { DEFAULT_GAS } from "./porthole.ts";
+import type { Call } from "./types.ts";
 
-export interface Question {
-  id: string;
+/** A question as people write it. */
+export interface PlainQuestion {
   network: Network["name"];
-  title: string;
   contract: string;
   /** In the notation of `abi.ts`. */
   function: string;
   args: string[];
+}
+
+export function questionCall({ contract, function: text, args }: PlainQuestion): { fn: AbiFunction; call: Call } {
+  try {
+    const fn = parseFunction(text);
+    if (args.length !== fn.inputs.length) throw new Error(`${fn.signature} takes ${fn.inputs.length} arguments, not ${args.length}`);
+    const data = encodeCall(fn, args.map((arg, index) => parseValue(fn.inputs[index]!, arg)));
+    if (!/^0x[0-9a-fA-F]{40}$/.test(contract)) throw new Error(`"${contract}" is not an Ethereum address`);
+    return { fn, call: { from: new Uint8Array(20), to: fromHex(contract), data, gas: DEFAULT_GAS } };
+  } catch (error) {
+    throw new Refusal("BadQuestion", error instanceof Error ? error.message : undefined);
+  }
+}
+
+/** One of the demo's. */
+export interface Question extends PlainQuestion {
+  id: string;
+  title: string;
   /** How to read the number that matters: its position in the answer, decimals and unit. */
   display?: { index: number; decimals: number; unit: string };
 }

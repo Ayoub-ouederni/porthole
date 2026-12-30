@@ -6,6 +6,7 @@
 import { hash, Keypair, xdr } from "@stellar/stellar-sdk";
 import { toHex } from "./bytes.ts";
 import type { EngineLedger, EngineRequest, EngineResponse } from "./engine.ts";
+import { ledgerKey } from "./ledger.ts";
 import {
   contractEvents,
   failureOf,
@@ -36,6 +37,7 @@ export interface Invoker {
 
 export class RecordedStellar implements Stellar {
   readonly live = false;
+  readonly canSend = true;
   readonly passphrase: string;
   readonly #engine: Invoker;
   readonly #snapshot: Snapshot;
@@ -79,6 +81,11 @@ export class RecordedStellar implements Stellar {
 
   async prepare(): Promise<void> {}
 
+  async copy(keys: xdr.LedgerKey[]): Promise<Snapshot> {
+    const names = new Set(keys.map((key) => key.toXdr("base64")));
+    return { ...this.#snapshot, entries: [...this.#entries].filter(([name]) => names.has(name)).map(([, entry]) => entry) };
+  }
+
   async #run(
     invocation: Invocation,
     auth?: xdr.SorobanAuthorizationEntry[],
@@ -107,26 +114,6 @@ export class RecordedStellar implements Stellar {
 
 function keyOf(entry: string): string {
   return ledgerKey(xdr.LedgerEntry.fromXdr(entry, "base64").data).toXdr("base64");
-}
-
-/** The key under which Stellar keeps an entry of the kinds that contracts use. */
-export function ledgerKey(data: xdr.LedgerEntryData): xdr.LedgerKey {
-  switch (data.type) {
-    case "contractData": {
-      const { contract, key, durability } = data.contractData;
-      return xdr.LedgerKey.contractData(new xdr.LedgerKeyContractData({ contract, key, durability }));
-    }
-    case "contractCode":
-      return xdr.LedgerKey.contractCode(new xdr.LedgerKeyContractCode({ hash: data.contractCode.hash }));
-    case "account":
-      return xdr.LedgerKey.account(new xdr.LedgerKeyAccount({ accountId: data.account.accountId }));
-    case "trustline": {
-      const { accountId, asset } = data.trustLine;
-      return xdr.LedgerKey.trustline(new xdr.LedgerKeyTrustLine({ accountId, asset }));
-    }
-    default:
-      throw new Error(`contracts do not use entries of type ${data.type}`);
-  }
 }
 
 /** The engine has no randomness, so it would propose the same number every time. */

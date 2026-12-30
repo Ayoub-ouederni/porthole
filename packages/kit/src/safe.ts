@@ -6,10 +6,11 @@ import { Address, authorizeEntry, hash, xdr } from "@stellar/stellar-sdk";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
 import { concat, equal, fromHex, toHex } from "./bytes.ts";
+import { assetErrors, Refusal } from "./errors.ts";
 import { complete, DEFAULT_GAS, type Evidence, type Porthole } from "./porthole.ts";
 import * as codec from "./scval.ts";
 import type { GrowingProof } from "./source.ts";
-import type { Invocation, Receipt, Run } from "./stellar.ts";
+import type { Failure, Invocation, Receipt, Run } from "./stellar.ts";
 import type { Call, Proof, Update } from "./types.ts";
 
 /** An asset of a classic Stellar issuer, so that the contract can name it to the owners. */
@@ -137,10 +138,38 @@ export class SafeAccounts {
   /** Prepares a call that needs the approval of `account`, and asks it what the owners must sign. */
   async propose(safe: Uint8Array, account: string, invocation: Invocation, named: Asset[] = []): Promise<Proposal> {
     const run = await this.#stellar.simulate(invocation);
-    if (run.failure) throw new Error(`This call would fail: ${run.failure.name} (${run.failure.detail})`);
-    const entry = run.auth.find((entry) => signerOf(entry) === account);
+    if (run.failure) throw wouldFail(invocation, run.failure);
+    const entry = run.auth.find((entry) => addressOf(entry)?.account === account);
     if (!entry) throw new Error("This call does not need the account's approval.");
     const expires = (await this.#stellar.now()).sequence + LIFETIME;
+    return this.#describe(safe, account, invocation, entry, expires, named);
+  }
+
+  /**
+   * The same proposal on another owner's computer, from `Proposal.entry`. Nothing that came along
+   * is believed: the account says again what the owners sign.
+   */
+  async restore(safe: Uint8Array, entry: xdr.SorobanAuthorizationEntry): Promise<Proposal> {
+    const account = await this.address(safe);
+    const approval = addressOf(entry);
+    const { function: fn, subInvocations } = entry.rootInvocation;
+    if (approval?.account !== account) throw new Refusal("OtherAccount");
+    if (fn.type !== "sorobanAuthorizedFunctionTypeContractFn" || subInvocations.length > 0) throw new Refusal("NotAPayment");
+    if (approval.expires <= (await this.#stellar.now()).sequence) throw new Refusal("TooLateToSign");
+    const { contractAddress, functionName, args } = fn.contractFn;
+    const contract = Address.fromScAddress(contractAddress).toString();
+    const invocation = { contract, method: functionName.toString(), args };
+    return this.#describe(safe, account, invocation, entry, approval.expires, []);
+  }
+
+  async #describe(
+    safe: Uint8Array,
+    account: string,
+    invocation: Invocation,
+    entry: xdr.SorobanAuthorizationEntry,
+    expires: number,
+    named: Asset[],
+  ): Promise<Proposal> {
     // The SDK computes the payload; the signature it writes here is replaced in `approve`.
     let payload = new Uint8Array();
     const nobody = async (_: xdr.HashIdPreimage, bytes: Uint8Array) => {
@@ -258,12 +287,38 @@ export function transfer(token: string, from: string, to: string, amount: bigint
   };
 }
 
-function signerOf({ credentials }: xdr.SorobanAuthorizationEntry): string | null {
+/** The payment that a call makes, or null if it does something else. */
+export function readTransfer({ contract, method, args }: Invocation): Transfer | null {
+  const [from, to, amount] = args;
+  if (method !== "transfer" || args.length !== 3 || !from || !to || amount?.type !== "scvI128") return null;
+  const { hi, lo } = amount.i128;
+  return { token: contract, from: address.decode(from), to: address.decode(to), amount: (hi << 64n) | lo };
+}
+
+export interface Transfer {
+  token: string;
+  from: string;
+  to: string;
+  amount: bigint;
+}
+
+/** The refusal of a call that was only tried. The number of an error means what the contract says it means. */
+function wouldFail(invocation: Invocation, { name, code, contract, detail }: Failure): Refusal {
+  const byToken = invocation.method === "transfer" && contract === invocation.contract && code !== null;
+  return new Refusal(byToken ? (assetErrors[code] ?? `Error ${code}`) : name, detail);
+}
+
+/** Whose approval an entry is, and the first ledger in which it is worth nothing. */
+function addressOf({ credentials }: xdr.SorobanAuthorizationEntry): { account: string; expires: number } | null {
+  const read = ({ address, signatureExpirationLedger }: xdr.SorobanAddressCredentials) => ({
+    account: Address.fromScAddress(address).toString(),
+    expires: signatureExpirationLedger,
+  });
   switch (credentials.type) {
     case "sorobanCredentialsAddress":
-      return Address.fromScAddress(credentials.address.address).toString();
+      return read(credentials.address);
     case "sorobanCredentialsAddressV2":
-      return Address.fromScAddress(credentials.addressV2.address).toString();
+      return read(credentials.addressV2);
     default:
       return null;
   }
@@ -364,10 +419,10 @@ export function signWithKey(privateKey: Uint8Array, digest: Uint8Array): Signatu
   return { owner: ethereumAddress(privateKey), bytes };
 }
 
-const addressOf = (publicKey: Uint8Array): Uint8Array => keccak_256(publicKey.slice(1)).slice(12);
+const ownerOf = (publicKey: Uint8Array): Uint8Array => keccak_256(publicKey.slice(1)).slice(12);
 
 export const ethereumAddress = (privateKey: Uint8Array): Uint8Array =>
-  addressOf(secp256k1.getPublicKey(privateKey, false));
+  ownerOf(secp256k1.getPublicKey(privateKey, false));
 
 /** Finds out who made a signature. A wallet or an owner somewhere else gives only its 65 bytes. */
 export function readSignature(digest: Uint8Array, bytes: Uint8Array): Signature {
@@ -378,7 +433,7 @@ export function readSignature(digest: Uint8Array, bytes: Uint8Array): Signature 
     prehash: false,
   });
   const publicKey = secp256k1.Point.fromBytes(recovered).toBytes(false);
-  return { owner: addressOf(publicKey), bytes };
+  return { owner: ownerOf(publicKey), bytes };
 }
 
 /** The Safe wants the signatures in the order of the owners' addresses. */

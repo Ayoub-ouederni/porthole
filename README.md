@@ -116,20 +116,11 @@ size of a fund. A Stellar contract can ask any Ethereum contract any question th
 answer. [`examples/fund-size`](examples/fund-size/src/lib.rs) does it in one
 call.
 
-## What came before, and what is new
+## What is new
 
-- [**sahit**](https://github.com/rbeyzas/sahit), from the same hackathon, verified Ethereum's sync
-  committee and storage proofs on Stellar before us. Our light client is our own code, written from
-  Ethereum's specification, but sahit showed that the idea fits into a Stellar transaction.
-- [**alexeuler**](https://ethresear.ch/t/onchain-computation-proofs-for-evm/17804) described in 2023
-  how a contract can run Ethereum code on proven state, to show on Ethereum itself what a call
-  returned in an earlier block.
-
-New here, as far as we know:
-
-- an interpreter for Ethereum code as a Stellar contract, with exact gas,
-- proofs that something is *not* there, without which most calls cannot be answered,
-- a Stellar account that obeys a Safe.
+- An interpreter for Ethereum code as a Stellar contract, with exact gas.
+- Proofs that something is *not* there, without which most calls cannot be answered.
+- A Stellar account that obeys a Safe.
 
 ## How it works
 

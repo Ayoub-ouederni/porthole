@@ -40,12 +40,10 @@ export function Build() {
         <li>Read only: nothing on Ethereum ever changes.</li>
         <li>Never a guess: what cannot be proven is refused by name.</li>
       </ul>
-      <h3>What came before</h3>
+      <h3>What is new</h3>
       <p>
-        <Link href="https://github.com/rbeyzas/sahit">sahit</Link> verified Ethereum's sync committee and storage proofs
-        on Stellar before us. <Link href="https://ethresear.ch/t/onchain-computation-proofs-for-evm/17804">alexeuler</Link>{" "}
-        described running Ethereum code on proven state inside a contract. New here are the interpreter as a Stellar
-        contract, proofs that something is absent, and a Stellar account that obeys a Safe.
+        An interpreter for Ethereum code as a Stellar contract, proofs that something is absent, and a Stellar account
+        that obeys a Safe.
       </p>
     </section>
   );

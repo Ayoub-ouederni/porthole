@@ -84,9 +84,9 @@ function Moment({ removal, witness, verdict }: { removal: Removal; witness: Witn
       </strong>
       <span>
         at block {answer.block.toLocaleString("en")}, signed by {signers} validators.{" "}
-        <StellarTransaction hash={transaction}>See it on Stellar</StellarTransaction>
+        <StellarTransaction hash={transaction}>See it on Stellar</StellarTransaction>{" "}
         {replayed ? (
-          ` ${replayed}`
+          replayed
         ) : (
           <button type="button" class="quiet" disabled={task.busy} onClick={again}>
             {task.busy ? "Asking…" : "Ask again here"}

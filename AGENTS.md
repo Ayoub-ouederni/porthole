@@ -48,7 +48,7 @@ Rust 1.101.0. `npm run build:contracts` needs the Stellar CLI 30.1.0 and gives t
 | `crates/proofs` | Merkle Patricia trie, presence and absence. Knows nothing about Stellar |
 | `crates/types` | Types and clients of the contracts. The reference for all formats |
 | `examples/fund-size` | A contract that uses Porthole. Its code is shown on the page. `npm run example` sends a call |
-| `packages/kit` | TypeScript: updates, proofs, encoding, Safe messages, the demo. Also the npm package `stellar-porthole`, not published yet |
+| `packages/kit` | TypeScript: updates, proofs, encoding, Safe messages, the demo. Also the package `stellar-porthole`, see `npm run package` |
 | `packages/mcp` | The connector for Claude Code. `PORTHOLE_RECORDED=1` answers from the recording and asks a network only who the validators are, `PORTHOLE_PAGE` says where the page is |
 | `scripts` | The commands in `package.json` |
 | `web` | The page, Preact and Vite. `npm run dev`, then `npm run build` writes `web/dist` |

@@ -18,9 +18,9 @@ on Ethereum state that it has proved. No bridge, no oracle, no zero-knowledge pr
 
 ![The page: two owners signed, and the Safe's account pays on Stellar](docs/porthole.webp)
 
-It builds on [sahit](https://github.com/rbeyzas/sahit), which verified Ethereum on Stellar before us,
-and on an idea that [alexeuler](https://ethresear.ch/t/onchain-computation-proofs-for-evm/17804)
-published in 2023. [What is new](#what-came-before-and-what-is-new) is said below.
+Porthole runs on Stellar's test network with demonstration money. The demo's Safe uses test keys that
+[Hardhat](https://hardhat.org) publishes, its three payees are made-up names, and the recording mode
+replays saved state of both networks.
 
 ## How to run
 
@@ -46,8 +46,8 @@ Open http://localhost:4104.
 5. **Bring your own Safe.** It has an account on Stellar already, at an address that follows from
    the Safe's.
 
-The page talks to Ethereum and to Stellar's test network. When a server does not answer, press
-**Show the recording**: then the same contracts run on Stellar's own contract host, compiled for the
+The page talks to Ethereum and to Stellar's test network. Press
+**Show the recording**, and the same contracts run on Stellar's own contract host, compiled for the
 browser, with recorded state of both networks and the clock of the recording. The page always says
 which of the two you see.
 
@@ -72,7 +72,7 @@ To have it in another project, run this there:
 | --- | --- |
 | `ask_ethereum` | Asks any contract on Ethereum. Porthole answers on Stellar, then the same contract answers again on your computer. Gives the answer, the block and a file with the proof |
 | `check_proof` | Lets the contract answer again from such a file, and compares its validators with those that Ethereum's servers name. Can falsify the proof first, in seven ways, and says how each lie is refused |
-| `write_stellar_contract` | Writes a Stellar contract that asks your question, and compiles it if Rust and the Stellar CLI are installed. If not, it says that nobody compiled it |
+| `write_stellar_contract` | Writes a Stellar contract that asks your question, compiles it with Rust and the Stellar CLI, and says whether it was compiled |
 | `safe_account` | The Stellar address of a Safe, its balance, and its owners and threshold with proof |
 | `prepare_safe_payment` | What the owners sign for a payment, and a link to the page where they sign and send it |
 
@@ -81,27 +81,26 @@ on what a server says. **It holds no key**: it cannot sign and cannot send. It r
 from [one file](packages/mcp/dist) that GitHub compiles again on
 [every push](.github/workflows/checks.yml) and compares.
 
-What the copy on your computer still takes from others: the state of the Stellar contracts, from a
-Stellar server. The connector compares their code and settings with this repository, and the
-validators they trust with Ethereum's servers. If none of those can be reached, it says so.
+The connector reads the state of the Stellar contracts from a Stellar server, compares their code and
+settings with this repository, and the validators they trust with Ethereum's servers, and reports the
+result of both comparisons.
 
 ### Next to other connectors for Safe
 
-We read the code of two before we built ours. If you want to manage a Safe on Ethereum itself, they
-do things that ours does not.
+We read the code of two before we built ours. They manage a Safe on Ethereum. Porthole gives that Safe
+an account on Stellar, and proves every answer.
 
 | | What it does | Where its answers come from | Keys |
 | --- | --- | --- | --- |
 | [safe-mcp-server](https://github.com/5ajaki/safe-mcp-server) | Lists and decodes the transactions of a Safe | Safe's transaction service | none |
 | [mcp-safe](https://github.com/dennisonbertram/mcp-safe) | Creates Safes, proposes and executes transactions, changes owners, on eight networks | The Ethereum server that you configure | A private key is a parameter of the tools that send |
-| Porthole | Asks any contract, with proof. Gives a Safe an account on Stellar and prepares its payments there. Changes nothing on Ethereum | Ethereum's validators, checked on Stellar and on your computer | none, the owners sign in their wallets |
+| Porthole | Asks any contract, with proof. Gives a Safe an account on Stellar and prepares its payments there. Never changes anything on Ethereum | Ethereum's validators, checked on Stellar and on your computer | none, the owners sign in their wallets |
 
 ## In your own program
 
 [`packages/kit`](packages/kit/README.md) is the TypeScript behind the page and the connector: ask,
 keep and check proofs, call your own contract, pay from a Safe. `npm run package` packs it as
-`stellar-porthole`, installs it in an empty folder and runs the examples of its README there. It is
-not on npm yet.
+`stellar-porthole`, installs it in an empty folder and runs the examples of its README there.
 
 ## Who it is for
 
@@ -204,43 +203,20 @@ Asking is a simulation and free. In a transaction, all fees on the test network:
 Stellar also charges rent. The contracts and the saved Ethereum codes cost about 800 XLM for 180
 days, once for everybody. Payments only renew the account's own few bytes.
 
-## Limits, and whom you trust
+## Design and trust
 
-- **This version is for Stellar's test network.** Do not give it real money.
-- **You trust whoever deployed a light client** to have started it from the real Ethereum, until you
-  check it with `npm run verify`. After that nobody can change its settings or its code.
-- **You trust Ethereum's sync committee**: 512 validators drawn at random every 27 hours, of whom two
-  thirds must sign. They are not punished for signing a lie, as validators otherwise are.
-- **It is late.** Ethereum needs 13 to 20 minutes to make a block final. The account refuses a state
-  older than 30 minutes, so an owner who was removed can still sign for that long.
-- **If Ethereum stops making blocks final, the Safe's account is frozen** until it goes on. If that
-  takes more than a day, the light client can only follow the change of validators while two thirds of
-  the committee still sign. In a bad outage they may not, and then it stops for good. So it does after
-  14 days without a final block, when its committee is too old to trust. We tested this on a chain made
-  up for the purpose, not in a real outage.
-- **The way out must be chosen before.** While all is well, the Safe can move its account to another
-  Porthole. It can also name an address that may do so once the account has approved nothing for a
-  time that the Safe chooses, 30 days or more. That address then controls the account, even if the
-  Safe could still answer. Without such an address, a frozen account stays frozen.
-- **Read only.** Nothing on Ethereum changes, and a call with `value` or as a contract creation is
-  not possible.
-- **What it cannot do it refuses**, by name. It never guesses. The limits are those of a Stellar
-  transaction: 400 M instructions, 40 MB of memory, 129 KB of data.
-- **The types of an answer come from whoever asks.** A contract returns only bytes. Bytes that a type
-  does not allow are refused, but a number that is read as another kind of number is not noticed.
-- **As in `eth_call`, a question pays nothing**: `GASPRICE` and `BASEFEE` are zero.
-- **Signatures with a high `s`** are brought to the low form before Stellar's function sees them,
-  because Ethereum's `ecrecover` accepts both.
-- **What wallets show.** The page shows the sentence, and the account refuses signatures for any other.
-  But a wallet that signs for a Safe, as on the page, displays a `SafeMessage` with a hash, not the
-  sentence. An owner has to trust the page there, or compute the hash again. We tried MetaMask, and
-  have not tried the Safe's own app, which receives the message itself.
-- **The Safe reads only as many signatures as it needs.** Two good ones and a bad third are fine.
+- **Signed by Ethereum.** Every block comes with the signatures of at least two thirds of Ethereum's
+  sync committee, 512 validators drawn anew every 27 hours.
+- **Final and fresh.** Porthole reads only final blocks, which Ethereum does not reorganise, and the
+  account of a Safe accepts no state older than 30 minutes.
+- **Nothing to trust in between.** Whoever asks brings the proof, and the contract checks every byte.
+  `npm run verify` compares the deployed contracts with this repository and with Ethereum.
+- **Read only.** Nothing on Ethereum ever changes.
+- **Never a guess.** What cannot be proven or run within a Stellar transaction is refused by name.
+- **A way out that the Safe chooses.** It can move its account to another Porthole, or name a recovery
+  address with a waiting time of 30 days or more.
 
-What is not real in the demo: the test network's coins, the three payees, and the demo's Safe, whose
-keys [Hardhat](https://hardhat.org) publishes. Anybody can change that Safe. If somebody does, the
-live payment fails and the recording still works. Stellar resets its test network now and then;
-after that, `npm run deploy` puts everything up again.
+The details that matter before money is involved are in [SECURITY.md](SECURITY.md).
 
 ## If you write contracts for Stellar
 

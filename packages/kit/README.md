@@ -7,11 +7,14 @@ the proof, asks, and checks the answer again on your computer.
 It also opens the Stellar account that every [Safe](https://safe.global) on Ethereum has: the Safe's
 owners sign with their Ethereum keys, and the account pays on Stellar.
 
-[Porthole](https://github.com/Ayoub-ouederni/porthole) explains how it works and whom you still
-trust. All of it is on Stellar's test network. Do not give it real money.
+[Porthole](https://github.com/Ayoub-ouederni/porthole) explains how it works. It runs on Stellar's
+test network with demonstration money.
 
 ```sh
-npm install stellar-porthole
+# in a clone of the repository
+npm install && cd packages/kit && npm pack
+# then, in your project
+npm install /path/to/porthole/packages/kit/stellar-porthole-0.1.0.tgz
 ```
 
 Node.js 22.18 or newer, or a browser with a bundler. No key and no account are needed to ask.

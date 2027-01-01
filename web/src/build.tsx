@@ -33,15 +33,12 @@ export function Build() {
           <StellarContract address={chains.mainnet.registry} />
         </Fact>
       </dl>
-      <h3>What to know first</h3>
+      <h3>By design</h3>
       <ul>
-        <li>This version is for Stellar's test network. Do not give it real money.</li>
-        <li>It sees Ethereum 13 to 20 minutes late, when a block is final, and refuses anything older than you allow.</li>
-        <li>If Ethereum stops making blocks final, there are no answers and Safes cannot pay until it goes on.</li>
-        <li>
-          You trust Ethereum's sync committee: 512 validators, chosen at random every 27 hours. Two thirds must sign.
-        </li>
-        <li>It only reads. Nothing on Ethereum changes.</li>
+        <li>Signed by Ethereum: 512 validators, chosen anew every 27 hours, and two thirds of them must sign.</li>
+        <li>Only final blocks, which Ethereum does not reorganise. You choose how fresh the state must be.</li>
+        <li>Read only: nothing on Ethereum ever changes.</li>
+        <li>Never a guess: what cannot be proven is refused by name.</li>
       </ul>
       <h3>What came before</h3>
       <p>

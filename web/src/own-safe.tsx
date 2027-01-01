@@ -123,8 +123,8 @@ export function OwnSafe() {
       <h2>Bring your own Safe</h2>
       <p>
         Every Safe has an account on Stellar already. Its address follows from the Safe's, so it can be paid even before
-        somebody opens it. This is Stellar's test network: the coins are worthless, but your Safe is asked for real, and
-        nothing happens on Ethereum.
+        somebody opens it. Here it pays with demonstration money on Stellar's test network, while your Safe is asked for
+        real and nothing changes on Ethereum.
       </p>
       <form
         class="own"
